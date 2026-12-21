@@ -1,0 +1,53 @@
+@baseUrl = http://localhost:8080
+
+### 登录取 JWT
+# 将 accessToken 复制到下方 @token
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "tenantId": "demo-park",
+  "username": "admin",
+  "password": "demo123"
+}
+
+### 设置登录返回的 accessToken
+@token = paste-access-token-here
+
+### 指挥中心汇总
+GET {{baseUrl}}/api/dashboard/summary
+Authorization: Bearer {{token}}
+
+### 车辆清单
+GET {{baseUrl}}/api/vehicles
+Authorization: Bearer {{token}}
+
+### 历史轨迹（ISO-8601，区间不超过 24 小时，最多 5000 点）
+GET {{baseUrl}}/api/vehicles/veh-001/track?from=2026-11-02T01:00:00Z&to=2026-11-02T12:00:00Z
+Authorization: Bearer {{token}}
+
+### SSE 实时车队流（浏览器 EventSource 使用 access_token 查询参数）
+GET {{baseUrl}}/api/stream/fleet
+Authorization: Bearer {{token}}
+Accept: text/event-stream
+
+### 告警队列
+GET {{baseUrl}}/api/alarms
+Authorization: Bearer {{token}}
+
+### 生成合法 808 0x0200 报文
+GET {{baseUrl}}/api/protocol/sample
+Authorization: Bearer {{token}}
+
+### 解析 808 报文
+POST {{baseUrl}}/api/protocol/decode
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "hex": "paste-frame-from-sample-here"
+}
+
+### 推演一次车辆位置
+POST {{baseUrl}}/api/simulation/tick
+Authorization: Bearer {{token}}

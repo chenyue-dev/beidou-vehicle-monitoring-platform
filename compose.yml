@@ -1,0 +1,46 @@
+name: beidou-fleet
+
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/beidou_fleet
+      DB_USERNAME: beidou
+      DB_PASSWORD: beidou_demo
+      JWT_SECRET: ${JWT_SECRET:-beidou-fleet-compose-secret-change-in-production}
+      DEMO_SIMULATION_ENABLED: "true"
+      JT808_GATEWAY_ENABLED: "true"
+    ports:
+      - "8080:8080"
+      - "8686:8686"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: beidou_fleet
+      POSTGRES_USER: beidou
+      POSTGRES_PASSWORD: beidou_demo
+    ports:
+      - "5432:5432"
+    volumes:
+      - beidou-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U beidou -d beidou_fleet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  beidou-postgres:

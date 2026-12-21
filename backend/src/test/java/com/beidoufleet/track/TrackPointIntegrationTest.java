@@ -1,0 +1,142 @@
+package com.beidoufleet.track;
+
+import com.beidoufleet.alarm.AlarmEventRepository;
+import com.beidoufleet.fleet.VehicleRepository;
+import com.beidoufleet.gateway.PositionIngestService;
+import com.beidoufleet.protocol.Jt808Frame;
+import com.beidoufleet.protocol.Jt808LocationReport;
+import com.beidoufleet.simulation.SimulationService;
+import com.beidoufleet.stream.FleetEventService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest(properties = {
+        "app.jt808.gateway-enabled=false",
+        "app.demo.simulation-enabled=false",
+        "app.track.max-points=2",
+        "spring.datasource.url=jdbc:h2:mem:track-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=validate"
+})
+@Transactional
+class TrackPointIntegrationTest {
+
+    @Autowired
+    private PositionIngestService positionIngestService;
+
+    @Autowired
+    private TrackPointRepository trackPoints;
+
+    @Autowired
+    private TrackService trackService;
+
+    @Autowired
+    private VehicleRepository vehicles;
+
+    @Autowired
+    private AlarmEventRepository alarms;
+
+    @Autowired
+    private FleetEventService events;
+
+    @Test
+    void jt808PositionIsStoredWithTerminalTimeAndDirection() {
+        Instant reportedAt = Instant.now().minus(2, ChronoUnit.SECONDS);
+        positionIngestService.ingest(
+                new Jt808Frame(0x0200, "013800000001", 11, new byte[0]),
+                new Jt808LocationReport(
+                        0,
+                        3,
+                        30.9141,
+                        121.8872,
+                        12,
+                        43.5,
+                        218,
+                        reportedAt,
+                        true,
+                        List.of()
+                )
+        );
+
+        List<TrackPoint> stored = trackPoints.findAllByTenantIdAndVehicleIdOrderByReportedAtAsc(
+                "demo-park",
+                "veh-001"
+        );
+        assertThat(stored).hasSize(1);
+        TrackPoint point = stored.getFirst();
+        assertThat(point.getTenantId()).isEqualTo("demo-park");
+        assertThat(point.getLatitude()).isEqualByComparingTo("30.9141000");
+        assertThat(point.getLongitude()).isEqualByComparingTo("121.8872000");
+        assertThat(point.getSpeedKph()).isEqualByComparingTo("43.50");
+        assertThat(point.getDirectionDegrees()).isEqualByComparingTo("218.00");
+        assertThat(point.getReportedAt()).isEqualTo(reportedAt);
+    }
+
+    @Test
+    void simulationTickWritesTrackPointsForOnlineVehicles() {
+        long before = trackPoints.count();
+        SimulationService simulation = new SimulationService(
+                vehicles,
+                alarms,
+                new TrackPointService(trackPoints),
+                events,
+                "demo-park",
+                true
+        );
+
+        simulation.tick();
+
+        assertThat(trackPoints.count()).isGreaterThan(before);
+    }
+
+    @Test
+    void rejectsQueryRangesLongerThanTwentyFourHours() {
+        Instant to = Instant.now();
+        Instant from = to.minus(25, ChronoUnit.HOURS);
+
+        assertThatThrownBy(() -> trackService.query("demo-park", "veh-001", from, to))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(exception.getReason()).contains("最长");
+                });
+    }
+
+    @Test
+    void rejectsQueriesThatExceedConfiguredPointLimit() {
+        Instant now = Instant.now();
+        for (int index = 0; index < 3; index++) {
+            trackPoints.save(new TrackPoint(
+                    UUID.randomUUID().toString(),
+                    "demo-park",
+                    "veh-001",
+                    BigDecimal.valueOf(30.91 + index * 0.0001),
+                    BigDecimal.valueOf(121.88 + index * 0.0001),
+                    BigDecimal.TEN,
+                    BigDecimal.valueOf(90),
+                    now.plusSeconds(index)
+            ));
+        }
+
+        assertThatThrownBy(() -> trackService.query(
+                "demo-park",
+                "veh-001",
+                now.minusSeconds(1),
+                now.plusSeconds(10)
+        )).isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+            assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+            assertThat(exception.getReason()).contains("轨迹点超过");
+        });
+    }
+}

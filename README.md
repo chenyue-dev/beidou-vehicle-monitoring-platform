@@ -1,0 +1,181 @@
+# 北斗智联 · 车辆综合监管平台
+
+面向简历展示的 Java 全栈项目：把园区多特种车辆监管与 JT/T 808 两客一危终端接入统一在一个北斗时空底座中。
+
+它不是纯 CRUD 后台。项目包含一个可运行的 JT/T 808 TCP 服务端、二进制协议编解码、位置报文解析、虚拟终端、租户隔离 JWT 鉴权、车辆实时态势、告警闭环与审计。
+
+## 界面预览
+
+![车辆运行指挥中心](docs/dashboard-preview.png)
+
+![808 报文诊断实验室](docs/protocol-preview.png)
+
+## 核心亮点
+
+- **Java 21 LTS + Spring Boot 4.1.2**：兼顾最新稳定框架与企业常见的长期支持 JDK。
+- **Netty TCP 协议网关**：处理 0x7E 帧边界、粘包、半包、转义、异或校验和、终端绑定与 0x0200 位置解析。
+- **Vue 3 + TypeScript 指挥中心**：Vue 3.5、Vite 8、Pinia、Element Plus、ECharts 与 MapLibre GL。
+- **企业工程实践**：JWT 资源服务器、基于 `tenant_id` 的数据隔离、Flyway、Problem Details 错误响应、乐观锁、审计记录、健康检查和 CI。
+- **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别 → 告警队列 → 人工处置 → 审计留痕。
+- **历史回溯**：按车辆与终端上报时间查询轨迹、计算里程，并在 MapLibre 时间轴上播放、暂停、倍速和拖动回放。
+- **无需外部地图密钥**：MapLibre 使用代码内 GeoJSON 路网与园区围栏，离线也能展示。
+
+## 已实现与规划
+
+| 能力 | 当前项目 |
+|---|---|
+| JT/T 808 帧编解码、校验、转义 | 已实现并有单元测试 |
+| Netty TCP 接入和 0x0200 位置入库 | 已实现 |
+| 虚拟 808 终端 | 已实现 |
+| JWT/RBAC、租户上下文、审计 | 已实现基础闭环 |
+| 车辆态势、车辆档案、告警处置 | 已实现 |
+| PostgreSQL/PostGIS + Flyway | 已提供配置和 V1/V2 建表迁移 |
+| 历史轨迹、时间轴回放、SSE 实时推送 | 已实现，含范围与数据量限制 |
+| Kafka 轨迹总线、TimescaleDB 分区 | 下一阶段，不在当前代码中虚假标记 |
+| JT/T 809、JT/T 1078、真实设备入网检测 | 下一阶段 |
+
+## 快速启动
+
+环境要求：
+
+- JDK 21
+- Maven 3.9+
+- Node.js 24+
+
+开发模式默认使用文件型 H2，不要求安装 Docker。
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+另开终端：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>，使用：
+
+- 租户：`demo-park`
+- 用户：`admin`
+- 密码：`demo123`
+
+后端 REST 地址为 <http://localhost:8080>，JT/T 808 TCP 端口为 `8686`。
+
+### 一键容器启动
+
+安装 Docker 后，在项目根目录执行：
+
+```bash
+docker compose up --build
+```
+
+访问 <http://localhost:8081>。容器模式使用 PostgreSQL，8686 端口开放给 JT/T 808 虚拟终端。
+
+### 运行真实 TCP 虚拟终端
+
+后端启动后执行：
+
+```bash
+node tools/jt808-simulator.mjs --terminal 013800000001
+```
+
+脚本会每 3 秒向 8686 端口发送一次真实的 0x0200 位置汇报。车辆 `沪A·Q5801` 的位置会随报文变化。只发送一次可加 `--once`。
+
+### 协议实验室
+
+打开前端“808 协议实验室”，点击“载入示例报文”。页面会展示：
+
+- 0x7E 帧边界识别；
+- 消息头与终端 ID；
+- 异或校验和验证；
+- BCD 时间、经纬度、速度、方向和报警标志解析。
+
+## 使用 PostgreSQL
+
+```bash
+docker compose up -d postgres
+```
+
+然后设置：
+
+```powershell
+$env:DB_URL="jdbc:postgresql://localhost:5432/beidou_fleet"
+$env:DB_USERNAME="beidou"
+$env:DB_PASSWORD="beidou_demo"
+cd backend
+mvn spring-boot:run
+```
+
+## 项目结构
+
+```text
+backend/                       Spring Boot 4 模块化单体
+  identity/                    用户、JWT、租户上下文
+  fleet/                       车辆档案与状态
+  alarm/                       告警、处置、审计
+  protocol/                    JT/T 808 编解码
+  gateway/                     Netty TCP 网关与位置入库
+  simulation/                  演示位置推演
+  track/                       历史轨迹查询、里程与回放数据
+  stream/                      SSE 车辆位置、告警与心跳推送
+frontend/                      Vue 3 指挥中心
+tools/jt808-simulator.mjs      JT/T 808 虚拟终端
+compose.yml                    PostgreSQL/PostGIS 与 Redis
+```
+
+## 接口概览
+
+| 方法 | 地址 | 作用 |
+|---|---|---|
+| POST | `/api/auth/login` | 签发演示 JWT |
+| GET | `/api/dashboard/summary` | 指挥中心指标、趋势与车辆结构 |
+| GET | `/api/vehicles` | 当前租户车辆列表 |
+| GET | `/api/vehicles/{id}/track?from=&to=` | 查询最长 24 小时、最多 5000 点的历史轨迹 |
+| GET | `/api/stream/fleet` | SSE 推送车辆位置、新建告警与心跳 |
+| GET | `/api/alarms` | 当前租户告警队列 |
+| POST | `/api/alarms/{id}/resolve` | 处置告警并记录审计 |
+| POST | `/api/simulation/tick` | 推演一次车辆位置 |
+| GET | `/api/protocol/sample` | 生成合法 0x0200 示例报文 |
+| POST | `/api/protocol/decode` | 解析 808 十六进制报文 |
+| GET | `/actuator/health` | 健康检查 |
+
+## 测试与构建
+
+```bash
+cd backend
+mvn verify
+
+cd ../frontend
+npm run build
+```
+
+测试覆盖协议帧转义、校验码、位置字段、TCP 半包/粘包、轨迹写入、查询范围与数量限制，以及 SSE 租户隔离推送。
+
+## 安全说明
+
+仓库中的 `demo123`、默认 JWT 密钥和固定租户只用于本地演示。生产部署必须通过环境变量替换密钥，使用 OIDC/OAuth 2.1、TLS、PostgreSQL RLS、密钥管理和真实账号体系。
+
+## 简历写法
+
+不要写“完成了企业级平台所有功能”。更可信、也更能抗追问的写法是：
+
+> 北斗智联车辆综合监管平台｜个人全栈项目｜Java 21 / Spring Boot 4 / Vue 3
+>
+> - 基于 Spring Boot 4 与 JWT Resource Server 搭建多租户车辆监管后端，建立租户数据边界、统一异常响应、Flyway 迁移和审计闭环。
+> - 使用 Netty 实现 JT/T 808 TCP 接入层，完成 0x7E 转义还原、长度校验、异或校验、BCD 时间与 0x0200 位置字段解析，编写半包/粘包测试。
+> - 使用 Vue 3、TypeScript、MapLibre 和 ECharts 构建实时指挥中心，实现车辆态势、告警处置和 808 报文诊断。
+> - 提供虚拟终端与自动化构建，验证协议报文到车辆位置、风险告警、人工处置的端到端链路。
+
+面试时重点讲清楚“为什么模块化单体优先、为什么网关不直接写业务表、如何防重复轨迹、如何做租户隔离”，这些比页面数量更有价值。
+
+## 下一阶段
+
+1. 接入 Kafka，将协议解析与轨迹、告警计算解耦，并增加幂等消费。
+2. 将当前历史轨迹表升级为 TimescaleDB 按天分区，并增加降采样与超长轨迹导出。
+3. 增加电子围栏 PostGIS 空间判定和作业路线规划。
+4. 扩展 808 注册、鉴权、心跳、参数下发、驾驶记录和监管平台交换。
+5. 增加 Testcontainers、协议压测、OpenTelemetry 和 Grafana。

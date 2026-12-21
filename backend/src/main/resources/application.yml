@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: beidou-fleet
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/beidou;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  security:
+    jwt:
+      issuer: beidou-fleet-demo
+      secret: ${JWT_SECRET:beidou-fleet-demo-secret-key-change-in-production-2026}
+      ttl: PT8H
+    cors:
+      allowed-origin-patterns: "${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}"
+  demo:
+    tenant-id: demo-park
+    simulation-enabled: ${DEMO_SIMULATION_ENABLED:true}
+  jt808:
+    gateway-enabled: ${JT808_GATEWAY_ENABLED:true}
+    port: ${JT808_PORT:8686}
+  track:
+    max-query-range: ${TRACK_MAX_QUERY_RANGE:PT24H}
+    max-points: ${TRACK_MAX_POINTS:5000}
+  stream:
+    heartbeat-interval-ms: ${SSE_HEARTBEAT_INTERVAL_MS:15000}
+
+logging:
+  level:
+    com.beidoufleet: INFO

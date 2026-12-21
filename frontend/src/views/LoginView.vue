@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
+const loading = ref(false)
+const form = reactive({
+  username: 'admin',
+  password: '',
+})
+
+async function submit() {
+  if (!form.password) {
+    ElMessage.warning('请输入演示密码')
+    return
+  }
+  loading.value = true
+  try {
+    await auth.login(form.username, form.password)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    await router.replace(redirect)
+  } catch (exception) {
+    ElMessage.error(exception instanceof Error ? exception.message : '登录失败')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="login-page">
+    <div class="login-grid"></div>
+    <div class="login-glow"></div>
+    <section class="login-story">
+      <div class="story-kicker"><span></span>BEIDOU / FLEET INTELLIGENCE</div>
+      <h1>城市车辆，<br /><em>一图统管。</em></h1>
+      <p>
+        融合北斗时空数据、JT/T 808 协议接入与园区作业闭环，
+        让每一辆特种车辆都可见、可控、可追溯。
+      </p>
+      <div class="story-stats">
+        <div><strong>808</strong><span>协议接入</span></div>
+        <div><strong>10Hz</strong><span>位置解析</span></div>
+        <div><strong>100%</strong><span>处置留痕</span></div>
+      </div>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-panel-top">
+        <div class="mini-brand">
+          <span class="mini-orbit"></span>
+          <span>北斗智联</span>
+        </div>
+        <span>SECURE ACCESS</span>
+      </div>
+      <div class="login-form-wrap">
+        <div class="eyebrow">COMMAND CENTER</div>
+        <h2>进入监管平台</h2>
+        <p class="login-intro">使用演示租户登录，体验实时车辆监管能力。</p>
+        <form @submit.prevent="submit">
+          <label>
+            <span>租户</span>
+            <div class="readonly-field">demo-park <i>已锁定</i></div>
+          </label>
+          <label>
+            <span>用户名</span>
+            <el-input v-model="form.username" size="large" autocomplete="username" />
+          </label>
+          <label>
+            <span>密码</span>
+            <el-input
+              v-model="form.password"
+              type="password"
+              size="large"
+              show-password
+              autocomplete="current-password"
+              @keyup.enter="submit"
+            />
+          </label>
+          <button class="primary-button login-submit" type="submit" :disabled="loading">
+            {{ loading ? '正在建立安全会话…' : '登录指挥中心' }}
+            <span>→</span>
+          </button>
+        </form>
+        <div class="demo-hint">
+          <span>DEMO</span>
+          账号 <b>admin</b> · 密码 <b>demo123</b>
+        </div>
+      </div>
+      <div class="login-footer">
+        <span>BEIDOU FLEET OS / 2026</span>
+        <span>JWT · RBAC · AUDIT</span>
+      </div>
+    </section>
+  </div>
+</template>
