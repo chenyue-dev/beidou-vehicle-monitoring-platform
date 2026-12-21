@@ -16,5 +16,5 @@ RUN useradd --system --uid 10001 --create-home fleet \
 COPY --from=build /workspace/target/*.jar /app/application.jar
 
 USER fleet
-EXPOSE 8080 8686
+EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/application.jar"]

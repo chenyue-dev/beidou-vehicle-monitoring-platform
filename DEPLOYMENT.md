@@ -1,10 +1,16 @@
-﻿# 鍏綉閮ㄧ讲
+# 公网部署
 
-鍖楁枟杞﹁締鐩戠骞冲彴閲囩敤鈥滃墠绔?GitHub Pages + 鍚庣 Northflank鈥濈殑鍏嶈垂婕旂ず閮ㄧ讲鏂瑰紡锛?
-- 鍓嶇锛歏ue 3 鏋勫缓鍚庣殑闈欐€佹枃浠讹紝鐢?GitHub Pages 鎻愪緵 HTTPS 璁块棶銆?- 鍚庣锛歋pring Boot 瀹瑰櫒锛岀敱 Northflank Sandbox 鍏嶈垂鏈嶅姟甯搁┗杩愯銆?- 鏁版嵁搴擄細婕旂ず鐜浣跨敤瀹瑰櫒鍐呯殑 H2 鏂囦欢鏁版嵁搴擄紝瀹瑰櫒閲嶅惎鍚庢暟鎹細閲嶇疆銆?- 808 TCP 缃戝叧锛氬湪绾跨幆澧冨叧闂紝鐢卞唴缃ā鎷熻溅杈嗘帹婕斾綅缃紱鏈湴杩愯鏃朵粛鍙紑鍚?8686 绔彛銆?
-## 1. 鎺ㄩ€佸埌 GitHub
+北斗车辆监管平台采用“前端 GitHub Pages + 后端 Northflank”的免费演示部署方式：
 
-浠撳簱鏍圭洰褰曞簲涓?`beidou-fleet`锛屼笉瑕佹彁浜?`backend/target`銆乣backend/data`銆乣frontend/node_modules`銆乣work` 绛夌洰褰曘€?
+- 前端：Vue 3 构建后的静态文件，由 GitHub Pages 提供 HTTPS 访问。
+- 后端：Spring Boot 容器，由 Northflank Sandbox 免费服务常驻运行。
+- 数据库：演示环境使用容器内的 H2 文件数据库，容器重启后数据会重置。
+- 808 TCP 网关：在线环境关闭，由内置模拟车辆推演位置；本地运行时仍可开启 8686 端口。
+
+## 1. 推送到 GitHub
+
+仓库根目录应为 `beidou-fleet`，不要提交 `backend/target`、`backend/data`、`frontend/node_modules`、`work`、`releases` 等目录。
+
 ```powershell
 cd D:\Software\AI\codex\projects\java-fullstack\beidou-vehicle-monitoring-platform\beidou-fleet
 git init -b main
@@ -14,48 +20,67 @@ git remote add origin https://github.com/chenyue-dev/beidou-vehicle-monitoring-p
 git push -u origin main
 ```
 
-## 2. 鍦?Northflank 鍒涘缓鍚庣鏈嶅姟
+## 2. 在 Northflank 创建后端服务
 
-鍓嶆彁锛氬凡娉ㄥ唽 Northflank锛屽苟瀹屾垚鏀粯鏂瑰紡楠岃瘉锛圫andbox 鍏嶈垂妗ｄ笉浼氫富鍔ㄦ墸璐癸級銆?
-1. 鍒涘缓 Sandbox 椤圭洰锛屽尯鍩熷缓璁€夋嫨 **Singapore**銆?2. 鏂板缓涓€涓粠 Git 浠撳簱閮ㄧ讲鐨?Service锛岃繛鎺?`chenyue-dev/beidou-vehicle-monitoring-platform`銆?3. 鏋勫缓璁剧疆锛?   - Build type锛欴ockerfile
-   - Dockerfile location锛歚/backend/Dockerfile`
-   - Build context锛歚/backend`
-4. 杩愯璧勬簮锛氬缓璁?`0.5 vCPU / 1 GB`锛堟寜 Northflank 鍏紑鍗曚环绾?12 缇庡厓/鏈堬紝澶勪簬鍏嶈垂妗?20 缇庡厓棰濆害鍐咃級銆?5. 绔彛锛氭坊鍔犲叕寮€ HTTP 绔彛 `8080`銆?6. 鍋ュ悍妫€鏌ヨ矾寰勶細`/actuator/health`銆?7. 杩愯鐜鍙橀噺锛?
-| 鍙橀噺 | 鍊?|
+前提：已注册 Northflank，并完成支付方式验证（Sandbox 免费档不会主动扣费）。
+
+1. 创建 Sandbox 项目，区域建议选择 **Singapore**。
+2. 新建一个 Combined Service，连接 `chenyue-dev/beidou-vehicle-monitoring-platform`，分支 `main`。
+3. 构建设置：
+   - Build type：Dockerfile
+   - Dockerfile location：`/backend/Dockerfile`
+   - Build context：`/backend`
+4. 运行资源：优先选择 `0.5 vCPU / 1 GB`（按 Northflank 公开单价约 12 美元/月，处于免费档 20 美元额度内）。如果免费档不允许该规格，选择可用的最大规格。
+5. 端口：只保留公开 HTTP 端口 `8080`。如果 Northflank 自动识别了其他端口，请删除。
+6. 健康检查路径：`/actuator/health`。
+7. 运行环境变量：
+
+| 变量 | 值 |
 |---|---|
-| `JWT_SECRET` | 涓€涓?32 瀛楃浠ヤ笂鐨勯殢鏈哄瓧绗︿覆锛屼笉瑕佷娇鐢ㄤ粨搴撻粯璁ゅ€?|
+| `JWT_SECRET` | 一串 32 字符以上的随机字符串，不要使用仓库默认值 |
 | `CORS_ALLOWED_ORIGIN_PATTERNS` | `https://chenyue-dev.github.io` |
 | `JT808_GATEWAY_ENABLED` | `false` |
 | `DEMO_SIMULATION_ENABLED` | `true` |
 
-閮ㄧ讲瀹屾垚鍚庤褰?Northflank 鐢熸垚鐨?HTTPS 鍏綉鍦板潃锛屼緥濡傦細
+部署完成后记录 Northflank 生成的 HTTPS 公网地址，例如：
 
 ```text
 https://beidou-backend-xxxxx.northflank.app
 ```
 
-妫€鏌ュ悗绔槸鍚﹀氨缁細
+检查后端是否就绪：
 
 ```powershell
 curl.exe https://beidou-backend-xxxxx.northflank.app/actuator/health
 ```
 
-## 3. 寮€鍚?GitHub Pages 骞跺～鍐欏悗绔湴鍧€
+## 3. 开启 GitHub Pages 并填写后端地址
 
-1. 鍦?GitHub 浠撳簱鐨?**Settings 鈫?Pages** 涓紝鎶?Source 璁句负 **GitHub Actions**銆?2. 鍦?**Settings 鈫?Secrets and variables 鈫?Actions 鈫?Variables** 鏂板缓浠撳簱鍙橀噺锛?
-   - 鍚嶇О锛歚BEIDOU_API_BASE`
-   - 鍊硷細涓婁竴姝ヨ褰曠殑 Northflank HTTPS 鍦板潃锛岀粨灏句笉瑕佸甫 `/`
+1. 在 GitHub 仓库的 **Settings → Pages** 中，把 Source 设为 **GitHub Actions**。
+2. 在 **Settings → Secrets and variables → Actions → Variables** 新建仓库变量：
 
-3. 鎺ㄩ€佷唬鐮佹垨鎵嬪姩杩愯 **Actions 鈫?Deploy frontend to GitHub Pages 鈫?Run workflow**銆?4. 閮ㄧ讲鎴愬姛鍚庤闂細
+   - 名称：`BEIDOU_API_BASE`
+   - 值：上一步记录的 Northflank HTTPS 地址，结尾不要带 `/`
+
+3. 推送代码或手动运行 **Actions → Deploy frontend to GitHub Pages → Run workflow**。
+4. 部署成功后访问：
 
 ```text
 https://chenyue-dev.github.io/beidou-vehicle-monitoring-platform/
 ```
 
-婕旂ず璐﹀彿锛氱鎴?`demo-park`锛岀敤鎴峰悕 `admin`锛屽瘑鐮?`demo123`銆?
-## 4. 楠岃瘉娓呭崟
+演示账号：租户 `demo-park`，用户名 `admin`，密码 `demo123`。
 
-- [ ] 椤甸潰鑳芥墦寮€锛岀櫥褰曟垚鍔熴€?- [ ] 鎸囨尌涓績杞﹁締浣嶇疆浼氶殢鍐呯疆妯℃嫙鎺ㄦ紨鍙樺寲銆?- [ ] 娴忚鍣?Network 涓?SSE 璇锋眰鎸囧悜 Northflank 鐨?`/api/stream/fleet`锛岀姸鎬佹寔缁繛鎺ャ€?- [ ] 鍘嗗彶杞ㄨ抗銆佸憡璀﹀缃€?08 鎶ユ枃璇婃柇椤甸潰鍧囧彲璁块棶銆?- [ ] 鍒锋柊 `/beidou-fleet/tracks` 杩欑被鍓嶇璺敱鏃讹紝GitHub Pages 鐨?`404.html` 鍥為€€鑳芥甯稿姞杞介〉闈€?
-## 5. 鍚庣画鍙€夐」
+## 4. 验证清单
 
-- 缁戝畾鑷畾涔夊煙鍚嶅悗锛屾妸鏂板煙鍚?Origin 鍔犲叆 `CORS_ALLOWED_ORIGIN_PATTERNS`锛堥€楀彿鍒嗛殧锛夛紝鍓嶇閲嶆柊鏋勫缓鏃舵妸 `VITE_API_BASE` 鎸囧悜鍚庣鍩熷悕銆?- 闇€瑕佹寔涔呬繚瀛樻紨绀烘暟鎹椂锛屽彲缁?Northflank 鏈嶅姟鎸傝浇鎸佷箙鍗峰埌 `/app/data`锛屾垨灏?`DB_URL` 鎸囧悜鍏嶈垂鐨?PostgreSQL 鏈嶅姟銆?- 闇€瑕佹紨绀虹湡瀹?808 TCP 鎺ュ叆鏃讹紝浠嶅缓璁湰鍦拌繍琛?`java -jar` 涓?`node tools/jt808-simulator.mjs`锛汵orthflank 鍏嶈垂 HTTP 鏈嶅姟鍙毚闇茬綉椤电鍙ｃ€?
+- [ ] 页面能打开，登录成功。
+- [ ] 指挥中心车辆位置会随内置模拟推演变化。
+- [ ] 浏览器 Network 中 SSE 请求指向 Northflank 的 `/api/stream/fleet`，状态持续连接。
+- [ ] 历史轨迹、告警处置、808 报文诊断页面均可访问。
+- [ ] 刷新 `/beidou-vehicle-monitoring-platform/tracks` 这类前端路由时，GitHub Pages 的 `404.html` 回退能正常加载页面。
+
+## 5. 后续可选项
+
+- 绑定自定义域名后，把新域名 Origin 加入 `CORS_ALLOWED_ORIGIN_PATTERNS`（逗号分隔），前端重新构建时把 `VITE_API_BASE` 指向后端域名。
+- 需要持久保存演示数据时，可给 Northflank 服务挂载持久卷到 `/app/data`，或将 `DB_URL` 指向免费的 PostgreSQL 服务。
+- 需要演示真实 808 TCP 接入时，仍建议本地运行 `java -jar` 与 `node tools/jt808-simulator.mjs`；Northflank 免费 HTTP 服务只暴露网页端口。
