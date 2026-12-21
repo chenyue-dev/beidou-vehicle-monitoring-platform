@@ -32,7 +32,7 @@ git push -u origin main
    - Build context：`/backend`
 4. 运行资源：优先选择 `0.5 vCPU / 1 GB`（按 Northflank 公开单价约 12 美元/月，处于免费档 20 美元额度内）。如果免费档不允许该规格，选择可用的最大规格。
 5. 端口：只保留公开 HTTP 端口 `8080`。如果 Northflank 自动识别了其他端口，请删除。
-6. 健康检查路径：`/actuator/health`。
+6. 健康检查：新建 HTTP readiness probe，路径 `/actuator/health`，端口 `8080`，Initial delay 设为 `60` 秒、Interval 设为 `30` 秒。Java 首次启动约需 25 秒，初始延迟太短会被误判为启动失败。
 7. 运行环境变量：
 
 | 变量 | 值 |
