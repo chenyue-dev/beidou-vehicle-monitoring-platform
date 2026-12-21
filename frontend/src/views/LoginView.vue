@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { isDemoMode } from '../config'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -60,7 +61,10 @@ async function submit() {
       <div class="login-form-wrap">
         <div class="eyebrow">COMMAND CENTER</div>
         <h2>进入监管平台</h2>
-        <p class="login-intro">使用演示租户登录，体验实时车辆监管能力。</p>
+        <p class="login-intro">
+          使用演示租户登录，体验实时车辆监管能力。
+          <template v-if="isDemoMode">当前为在线前端演示，数据在浏览器内模拟。</template>
+        </p>
         <form @submit.prevent="submit">
           <label>
             <span>租户</span>

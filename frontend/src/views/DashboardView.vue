@@ -2,8 +2,9 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
+import { isDemoMode } from '../config'
 import { useFleetStore } from '../stores/fleet'
-import type { Alarm, Vehicle } from '../types'
+import type { Alarm, FleetStream, Vehicle } from '../types'
 import AlarmFeed from '../components/AlarmFeed.vue'
 import MetricCard from '../components/MetricCard.vue'
 
@@ -15,7 +16,7 @@ const selectedId = ref<string | null>(null)
 const tickLoading = ref(false)
 let pollTimer = 0
 let reconcileTimer = 0
-let stream: EventSource | null = null
+let stream: FleetStream | null = null
 
 const trend = computed(() => fleet.summary?.alarmTrend ?? [])
 const activeAlarms = computed(() => fleet.openAlarms.slice(0, 4))
@@ -23,7 +24,9 @@ const selected = computed(
   () => fleet.vehicles.find((vehicle) => vehicle.id === selectedId.value) ?? null,
 )
 const connectionLabel = computed(() => {
-  if (fleet.connectionStatus === 'connected') return 'SSE 实时已连接'
+  if (fleet.connectionStatus === 'connected') {
+    return isDemoMode ? '演示实时已连接' : 'SSE 实时已连接'
+  }
   if (fleet.connectionStatus === 'reconnecting') return 'SSE 重连中 · 轮询兜底'
   return '正在建立实时连接'
 })
@@ -68,7 +71,7 @@ async function refresh() {
 
 function bindStream() {
   fleet.setConnectionStatus('connecting')
-  stream = new EventSource(api.streamUrl())
+  stream = api.openFleetStream()
   stream.onopen = () => fleet.setConnectionStatus('connected')
   stream.onerror = () => {
     fleet.setConnectionStatus('reconnecting')
@@ -199,7 +202,7 @@ onUnmounted(() => {
             <span class="panel-index">01</span>
             <strong>实时车辆态势</strong>
           </div>
-          <span class="panel-meta">WGS84 · SSE LIVE / 5s FALLBACK</span>
+          <span class="panel-meta">{{ isDemoMode ? 'WGS84 · DEMO SIMULATION / 5S' : 'WGS84 · SSE LIVE / 5s FALLBACK' }}</span>
         </div>
         <CommandMap :vehicles="fleet.vehicles" @select="selectedId = $event.id" />
         <transition name="detail">

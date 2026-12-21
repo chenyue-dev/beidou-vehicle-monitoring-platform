@@ -4,6 +4,13 @@
 
 它不是纯 CRUD 后台。项目包含一个可运行的 JT/T 808 TCP 服务端、二进制协议编解码、位置报文解析、虚拟终端、租户隔离 JWT 鉴权、车辆实时态势、告警闭环与审计。
 
+## 在线演示
+
+- 地址：<https://chenyue-dev.github.io/beidou-vehicle-monitoring-platform/>
+- 租户 `demo-park`，账号 `admin`，密码 `demo123`
+- 在线版由 GitHub Pages 托管，是浏览器内模拟数据的前端演示：登录、车辆态势、轨迹回放、告警处置和 808 报文解析都可以交互，但不需要后端进程和数据库。
+- 完整 Java 后端（JWT 鉴权、H2/PostgreSQL、Netty 808 TCP 网关、SSE 实时推送）请按下面的本地启动步骤运行。
+
 ## 界面预览
 
 ![车辆运行指挥中心](docs/dashboard-preview.png)

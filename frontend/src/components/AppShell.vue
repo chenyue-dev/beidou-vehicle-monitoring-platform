@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { isDemoMode } from '../config'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -72,11 +73,11 @@ onUnmounted(() => window.clearInterval(timer))
         <div class="system-status">
           <span class="status-light"></span>
           <div>
-            <strong>核心服务正常</strong>
-            <span>JT/T 808 · 8686</span>
+            <strong>{{ isDemoMode ? '演示数据运行中' : '核心服务正常' }}</strong>
+            <span>{{ isDemoMode ? '浏览器本地模拟' : 'JT/T 808 · 8686' }}</span>
           </div>
         </div>
-        <div class="version">BUILD 0.1.0 / DEMO</div>
+        <div class="version">{{ isDemoMode ? 'BUILD 0.1.0 / STATIC DEMO' : 'BUILD 0.1.0 / DEMO' }}</div>
       </div>
     </aside>
 

@@ -94,3 +94,10 @@ export interface TrackResponse {
 }
 
 export type StreamStatus = 'connecting' | 'connected' | 'reconnecting'
+
+export interface FleetStream {
+  onopen: ((event: Event) => void) | null
+  onerror: ((event: Event) => void) | null
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void
+  close(): void
+}

@@ -1,7 +1,18 @@
-import type { Alarm, DashboardSummary, DecodeResult, Session, TrackResponse, Vehicle } from '../types'
+import { isDemoMode } from '../config'
+import { getDemoBackend } from '../demo/backend'
+import type {
+  Alarm,
+  DashboardSummary,
+  DecodeResult,
+  FleetStream,
+  Session,
+  TrackResponse,
+  Vehicle,
+} from '../types'
 
 const sessionKey = 'beidou-fleet-session'
 const apiBase = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
+const demo = isDemoMode ? getDemoBackend() : null
 
 export class ApiError extends Error {
   status: number
@@ -50,48 +61,60 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   login(tenantId: string, username: string, password: string) {
+    if (demo) return demo.login(tenantId, username, password)
     return request<Session>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ tenantId, username, password }),
     })
   },
   dashboard() {
+    if (demo) return demo.dashboard()
     return request<DashboardSummary>('/api/dashboard/summary')
   },
   vehicles() {
+    if (demo) return demo.listVehicles()
     return request<Vehicle[]>('/api/vehicles')
   },
   track(vehicleId: string, from: string, to: string) {
+    if (demo) return demo.track(vehicleId, from, to)
     const query = new URLSearchParams({ from, to })
     return request<TrackResponse>(`/api/vehicles/${encodeURIComponent(vehicleId)}/track?${query}`)
   },
-  streamUrl() {
-    const accessToken = token()
-    const streamPath = `${apiBase}/api/stream/fleet`
-    return accessToken
-      ? `${streamPath}?access_token=${encodeURIComponent(accessToken)}`
-      : streamPath
-  },
   alarms() {
+    if (demo) return demo.listAlarms()
     return request<Alarm[]>('/api/alarms')
   },
   acknowledgeAlarm(id: string) {
+    if (demo) return demo.acknowledgeAlarm(id)
     return request<Alarm>(`/api/alarms/${id}/acknowledge`, { method: 'POST' })
   },
   resolveAlarm(id: string) {
+    if (demo) return demo.resolveAlarm(id)
     return request<Alarm>(`/api/alarms/${id}/resolve`, { method: 'POST' })
   },
   tick() {
+    if (demo) return demo.tick()
     return request<{ status: string; message: string }>('/api/simulation/tick', { method: 'POST' })
   },
   sampleFrame() {
+    if (demo) return demo.sampleFrame()
     return request<{ hex: string }>('/api/protocol/sample')
   },
   decodeFrame(hex: string) {
+    if (demo) return demo.decodeFrame(hex)
     return request<DecodeResult>('/api/protocol/decode', {
       method: 'POST',
       body: JSON.stringify({ hex }),
     })
+  },
+  openFleetStream(): FleetStream {
+    if (demo) return demo.openFleetStream()
+    const accessToken = token()
+    const streamPath = `${apiBase}/api/stream/fleet`
+    const url = accessToken
+      ? `${streamPath}?access_token=${encodeURIComponent(accessToken)}`
+      : streamPath
+    return new EventSource(url) as unknown as FleetStream
   },
 }
 
