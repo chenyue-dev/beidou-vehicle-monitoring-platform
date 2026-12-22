@@ -92,6 +92,18 @@ public class Jt808Codec {
         };
     }
 
+    public byte[] registrationResponseBody(int responseSerial, int resultCode, String authCode) {
+        byte[] authBytes = authCode == null
+                ? new byte[0]
+                : authCode.getBytes(StandardCharsets.UTF_8);
+        byte[] body = new byte[3 + authBytes.length];
+        body[0] = (byte) (responseSerial >> 8);
+        body[1] = (byte) responseSerial;
+        body[2] = (byte) resultCode;
+        System.arraycopy(authBytes, 0, body, 3, authBytes.length);
+        return body;
+    }
+
     public String toHex(byte[] bytes) {
         StringBuilder builder = new StringBuilder(bytes.length * 2);
         for (byte value : bytes) {

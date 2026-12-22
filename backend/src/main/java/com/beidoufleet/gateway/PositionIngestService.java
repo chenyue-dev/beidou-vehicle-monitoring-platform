@@ -98,6 +98,11 @@ public class PositionIngestService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public boolean isBoundTerminal(String terminalId) {
+        return vehicles.findByTenantIdAndTerminalId(tenantId, terminalId).isPresent();
+    }
+
     private void createOverspeedAlarmIfAbsent(Vehicle vehicle, double speed, Instant reportedAt) {
         if (alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
                 tenantId,

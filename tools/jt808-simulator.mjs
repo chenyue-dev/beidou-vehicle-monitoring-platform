@@ -15,8 +15,16 @@ const intervalMs = Number(argument('interval', '3000'))
 const heartbeatIntervalMs = Number(argument('heartbeat-interval', '30000'))
 const once = args.includes('--once')
 
-let serial = 1
+let serial = 0
 let tick = 0
+let started = false
+let incoming = Buffer.alloc(0)
+
+function nextSerial() {
+  const value = serial
+  serial = (serial + 1) & 0xffff
+  return value
+}
 
 function unsignedShort(value) {
   return [(value >> 8) & 0xff, value & 0xff]
@@ -43,6 +51,23 @@ function escape(bytes) {
     else result.push(byte)
   }
   return result
+}
+
+function unescapeBytes(bytes) {
+  const result = []
+  for (let index = 0; index < bytes.length; index += 1) {
+    const value = bytes[index]
+    if (value !== 0x7d) {
+      result.push(value)
+      continue
+    }
+    index += 1
+    const next = bytes[index]
+    if (next === 0x01) result.push(0x7d)
+    else if (next === 0x02) result.push(0x7e)
+    else throw new Error('invalid JT/T 808 escape sequence')
+  }
+  return Buffer.from(result)
 }
 
 function bcdTime(date = new Date(Date.now() + 8 * 60 * 60 * 1000)) {
@@ -85,6 +110,18 @@ function terminalBytes() {
   return terminalId.match(/.{2}/g).map((pair) => Number.parseInt(pair, 16))
 }
 
+function registrationBody() {
+  const body = Buffer.alloc(37)
+  body.writeUInt16BE(0, 0)
+  body.writeUInt16BE(0, 2)
+  Buffer.from('BDFLT', 'ascii').copy(body, 4)
+  Buffer.from('BD-808', 'ascii').copy(body, 9)
+  body[29] = 0
+  Buffer.from(terminalBytes()).copy(body, 30)
+  body[36] = 1
+  return body
+}
+
 function frame(messageId, body, messageSerial) {
   const headerAndBody = [
     ...unsignedShort(messageId),
@@ -98,36 +135,90 @@ function frame(messageId, body, messageSerial) {
 
 const socket = net.createConnection({ host, port }, () => {
   console.log(`connected to ${host}:${port}, terminal=${terminalId}`)
+  const messageSerial = nextSerial()
+  socket.write(frame(0x0100, registrationBody(), messageSerial))
+  console.log(`sent 0x0100 registration serial=${messageSerial}`)
+})
+
+function startTraffic() {
+  if (started) return
+  started = true
 
   const sendLocation = () => {
-    const messageSerial = serial++ & 0xffff
+    const messageSerial = nextSerial()
     const packet = frame(0x0200, locationBody(), messageSerial)
     socket.write(packet)
-    console.log(`sent 0x0200 serial=${messageSerial} bytes=${packet.length}`)
-    tick++
+    console.log(`sent 0x0200 location serial=${messageSerial} bytes=${packet.length}`)
+    tick += 1
     if (once) {
       setTimeout(() => socket.end(), 500)
     }
   }
 
   const sendHeartbeat = () => {
-    const messageSerial = serial++ & 0xffff
-    const packet = frame(0x0001, [], messageSerial)
+    const messageSerial = nextSerial()
+    const packet = frame(0x0002, [], messageSerial)
     socket.write(packet)
-    console.log(`sent 0x0001 heartbeat serial=${messageSerial} bytes=${packet.length}`)
+    console.log(`sent 0x0002 heartbeat serial=${messageSerial} bytes=${packet.length}`)
   }
 
-  sendLocation()
-  if (!once) {
-    sendHeartbeat()
-    setInterval(sendHeartbeat, heartbeatIntervalMs)
-    setInterval(sendLocation, intervalMs)
+  if (once) {
+    sendLocation()
+    return
   }
-})
+  sendHeartbeat()
+  setInterval(sendHeartbeat, heartbeatIntervalMs)
+  setInterval(sendLocation, intervalMs)
+}
 
-socket.on('data', (data) => {
-  console.log(`received ${data.toString('hex').toUpperCase()}`)
-})
+function handleIncoming(messageId, body) {
+  if (messageId === 0x8100) {
+    const result = body[2]
+    if (result !== 0) {
+      console.error(`registration failed, result=${result}`)
+      socket.end()
+      return
+    }
+    const authCode = body.subarray(3).toString('ascii')
+    console.log(`registered, auth code=${authCode}`)
+    const messageSerial = nextSerial()
+    socket.write(frame(0x0102, Buffer.from(authCode, 'ascii'), messageSerial))
+    console.log(`sent 0x0102 authentication serial=${messageSerial}`)
+    startTraffic()
+  } else if (messageId === 0x8001) {
+    console.log(`platform 0x8001 response result=${body[2]}`)
+  }
+}
+
+function parseIncoming(chunk) {
+  incoming = Buffer.concat([incoming, chunk])
+  while (true) {
+    const start = incoming.indexOf(0x7e)
+    if (start < 0) {
+      incoming = Buffer.alloc(0)
+      return
+    }
+    if (start > 0) incoming = incoming.subarray(start)
+    const end = incoming.indexOf(0x7e, 1)
+    if (end < 0) return
+    const raw = incoming.subarray(1, end)
+    incoming = incoming.subarray(end + 1)
+    if (raw.length < 13) continue
+    let content
+    try {
+      content = unescapeBytes(raw)
+    } catch {
+      continue
+    }
+    if (content.length < 13) continue
+    const messageId = content.readUInt16BE(0)
+    const bodyLength = content.readUInt16BE(2) & 0x03ff
+    if (content.length < 12 + bodyLength + 1) continue
+    handleIncoming(messageId, content.subarray(12, 12 + bodyLength))
+  }
+}
+
+socket.on('data', parseIncoming)
 
 socket.on('error', (error) => {
   console.error(`socket error: ${error.message}`)
