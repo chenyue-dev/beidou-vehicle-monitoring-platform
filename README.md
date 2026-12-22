@@ -165,6 +165,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Windows 上如果已经安装 Edge，也可以用 `$env:PLAYWRIGHT_CHANNEL="msedge"` 跳过 Chromium 下载。
+
 测试覆盖协议帧转义、校验码、位置字段、TCP 半包/粘包、轨迹写入、查询范围与数量限制、SSE 租户隔离推送、登录与租户隔离、告警处置审计，以及前端 808 解码和静态演示的 Playwright 流程。
 
 ## 安全说明
