@@ -64,6 +64,9 @@ public class Vehicle {
     @Column(name = "parked_since")
     private Instant parkedSince;
 
+    @Column(name = "driving_since")
+    private Instant drivingSince;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -148,6 +151,18 @@ public class Vehicle {
 
     public void clearParkedSince() {
         this.parkedSince = null;
+    }
+
+    public Instant getDrivingSince() {
+        return drivingSince;
+    }
+
+    public void markDrivingSince(Instant drivingSince) {
+        this.drivingSince = drivingSince;
+    }
+
+    public void clearDrivingSince() {
+        this.drivingSince = null;
     }
 
     public String getId() {

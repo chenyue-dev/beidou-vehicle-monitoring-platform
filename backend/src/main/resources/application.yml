@@ -68,6 +68,8 @@ app:
     offline-initial-delay-ms: ${OFFLINE_INITIAL_DELAY_MS:60000}
     parking-speed-threshold-kph: ${PARKING_SPEED_THRESHOLD_KPH:1.0}
     parking-timeout: ${PARKING_TIMEOUT:PT10M}
+    fatigue-speed-threshold-kph: ${FATIGUE_SPEED_THRESHOLD_KPH:5.0}
+    fatigue-driving-limit: ${FATIGUE_DRIVING_LIMIT:PT4H}
 
 logging:
   level:

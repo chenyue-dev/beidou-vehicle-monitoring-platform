@@ -6,6 +6,7 @@ import com.beidoufleet.alarm.AlarmLevel;
 import com.beidoufleet.alarm.AlarmStatus;
 import com.beidoufleet.alarm.AlarmType;
 import com.beidoufleet.alarm.GeofenceService;
+import com.beidoufleet.alarm.FatigueRuleService;
 import com.beidoufleet.alarm.ParkingRuleService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
@@ -34,6 +35,7 @@ public class SimulationService {
     private final FleetEventService events;
     private final GeofenceService geofenceService;
     private final ParkingRuleService parkingRuleService;
+    private final FatigueRuleService fatigueRuleService;
     private final String tenantId;
     private final boolean enabled;
 
@@ -44,6 +46,7 @@ public class SimulationService {
             FleetEventService events,
             GeofenceService geofenceService,
             ParkingRuleService parkingRuleService,
+            FatigueRuleService fatigueRuleService,
             @Value("${app.demo.tenant-id}") String tenantId,
             @Value("${app.demo.simulation-enabled}") boolean enabled
     ) {
@@ -53,6 +56,7 @@ public class SimulationService {
         this.events = events;
         this.geofenceService = geofenceService;
         this.parkingRuleService = parkingRuleService;
+        this.fatigueRuleService = fatigueRuleService;
         this.tenantId = tenantId;
         this.enabled = enabled;
     }
@@ -91,6 +95,7 @@ public class SimulationService {
             );
             geofenceService.evaluate(saved, reportedAt);
             parkingRuleService.evaluate(saved, reportedAt);
+            fatigueRuleService.evaluate(saved, reportedAt);
             events.publishVehicle(tenantId, saved);
 
             if (speed.doubleValue() > 45 && random.nextDouble() < 0.08
