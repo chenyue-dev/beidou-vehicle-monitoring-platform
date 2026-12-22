@@ -7,6 +7,8 @@ import com.beidoufleet.protocol.Jt808ProtocolException;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.handler.timeout.IdleState;
+import io.netty.handler.timeout.IdleStateEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,6 +42,8 @@ public class Jt808ServerHandler extends SimpleChannelInboundHandler<Jt808Frame> 
         try {
             if (frame.messageId() == 0x0200) {
                 ingestService.ingest(frame, locationDecoder.decode(frame.body()));
+            } else if (frame.messageId() == 0x0001) {
+                ingestService.heartbeat(frame.terminalId());
             }
         } catch (Jt808ProtocolException exception) {
             resultCode = 1;
@@ -55,6 +59,16 @@ public class Jt808ServerHandler extends SimpleChannelInboundHandler<Jt808Frame> 
                 codec.generalResponseBody(frame.serialNumber(), resultCode)
         );
         context.writeAndFlush(Unpooled.wrappedBuffer(codec.encode(response)));
+    }
+
+    @Override
+    public void userEventTriggered(ChannelHandlerContext context, Object event) throws Exception {
+        if (event instanceof IdleStateEvent idleEvent && idleEvent.state() == IdleState.READER_IDLE) {
+            log.info("Closing idle JT/T 808 connection: {}", context.channel().remoteAddress());
+            context.close();
+            return;
+        }
+        super.userEventTriggered(context, event);
     }
 
     @Override

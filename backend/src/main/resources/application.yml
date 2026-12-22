@@ -47,6 +47,7 @@ app:
   jt808:
     gateway-enabled: ${JT808_GATEWAY_ENABLED:true}
     port: ${JT808_PORT:8686}
+    idle-timeout-seconds: ${JT808_IDLE_TIMEOUT_SECONDS:180}
   geofence:
     name: 高空作业禁行区
     min-latitude: 30.895
@@ -58,6 +59,10 @@ app:
     max-points: ${TRACK_MAX_POINTS:5000}
   stream:
     heartbeat-interval-ms: ${SSE_HEARTBEAT_INTERVAL_MS:15000}
+  alarm:
+    offline-threshold: ${OFFLINE_THRESHOLD:PT10M}
+    offline-check-interval-ms: ${OFFLINE_CHECK_INTERVAL_MS:60000}
+    offline-initial-delay-ms: ${OFFLINE_INITIAL_DELAY_MS:60000}
 
 logging:
   level:

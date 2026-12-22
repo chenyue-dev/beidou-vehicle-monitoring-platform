@@ -123,6 +123,18 @@ public class Vehicle {
         this.terminalId = terminalId;
     }
 
+    public void touch(Instant at) {
+        this.lastSeenAt = at;
+        if (this.status == VehicleStatus.OFFLINE) {
+            this.status = VehicleStatus.ONLINE;
+        }
+    }
+
+    public void markOffline() {
+        this.status = VehicleStatus.OFFLINE;
+        this.speedKph = BigDecimal.ZERO;
+    }
+
     public String getId() {
         return id;
     }

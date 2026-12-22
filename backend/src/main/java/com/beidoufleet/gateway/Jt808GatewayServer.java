@@ -10,6 +10,7 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.timeout.IdleStateHandler;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -17,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+
+import java.util.concurrent.TimeUnit;
 
 @Component
 @ConditionalOnProperty(name = "app.jt808.gateway-enabled", havingValue = "true")
@@ -28,6 +31,7 @@ public class Jt808GatewayServer {
     private final Jt808LocationDecoder locationDecoder;
     private final PositionIngestService ingestService;
     private final int port;
+    private final int idleTimeoutSeconds;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
@@ -36,12 +40,14 @@ public class Jt808GatewayServer {
             Jt808Codec codec,
             Jt808LocationDecoder locationDecoder,
             PositionIngestService ingestService,
-            @Value("${app.jt808.port}") int port
+            @Value("${app.jt808.port}") int port,
+            @Value("${app.jt808.idle-timeout-seconds:180}") int idleTimeoutSeconds
     ) {
         this.codec = codec;
         this.locationDecoder = locationDecoder;
         this.ingestService = ingestService;
         this.port = port;
+        this.idleTimeoutSeconds = idleTimeoutSeconds;
     }
 
     @PostConstruct
@@ -58,6 +64,7 @@ public class Jt808GatewayServer {
                     @Override
                     protected void initChannel(SocketChannel channel) {
                         channel.pipeline()
+                                .addLast(new IdleStateHandler(idleTimeoutSeconds, 0, 0, TimeUnit.SECONDS))
                                 .addLast(new Jt808ServerFrameDecoder(codec))
                                 .addLast(new Jt808ServerHandler(codec, locationDecoder, ingestService));
                     }

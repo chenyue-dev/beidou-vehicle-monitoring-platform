@@ -12,6 +12,7 @@ const terminalId = argument('terminal', '013800000001')
 const baseLatitude = Number(argument('lat', '30.9132'))
 const baseLongitude = Number(argument('lng', '121.8865'))
 const intervalMs = Number(argument('interval', '3000'))
+const heartbeatIntervalMs = Number(argument('heartbeat-interval', '30000'))
 const once = args.includes('--once')
 
 let serial = 1
@@ -109,8 +110,17 @@ const socket = net.createConnection({ host, port }, () => {
     }
   }
 
+  const sendHeartbeat = () => {
+    const messageSerial = serial++ & 0xffff
+    const packet = frame(0x0001, [], messageSerial)
+    socket.write(packet)
+    console.log(`sent 0x0001 heartbeat serial=${messageSerial} bytes=${packet.length}`)
+  }
+
   sendLocation()
   if (!once) {
+    sendHeartbeat()
+    setInterval(sendHeartbeat, heartbeatIntervalMs)
     setInterval(sendLocation, intervalMs)
   }
 })

@@ -89,6 +89,15 @@ public class PositionIngestService {
                 frame.terminalId(), frame.serialNumber(), location.latitude(), location.longitude(), location.speedKph());
     }
 
+    @Transactional
+    public void heartbeat(String terminalId) {
+        vehicles.findByTenantIdAndTerminalId(tenantId, terminalId).ifPresent(vehicle -> {
+            vehicle.touch(Instant.now());
+            Vehicle saved = vehicles.save(vehicle);
+            events.publishVehicle(tenantId, saved);
+        });
+    }
+
     private void createOverspeedAlarmIfAbsent(Vehicle vehicle, double speed, Instant reportedAt) {
         if (alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
                 tenantId,

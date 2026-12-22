@@ -2,6 +2,8 @@ package com.beidoufleet.fleet;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +16,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, String> {
     Optional<Vehicle> findByTenantIdAndTerminalId(String tenantId, String terminalId);
 
     List<Vehicle> findAllByTenantIdAndStatus(String tenantId, VehicleStatus status);
+
+    List<Vehicle> findAllByStatusInAndLastSeenAtBefore(Collection<VehicleStatus> statuses, Instant cutoff);
 
     long countByTenantId(String tenantId);
 
