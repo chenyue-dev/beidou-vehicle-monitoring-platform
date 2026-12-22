@@ -23,7 +23,7 @@
 - **Netty TCP 协议网关**：处理 0x7E 帧边界、粘包、半包、转义、异或校验和、终端绑定与 0x0200 位置解析。
 - **Vue 3 + TypeScript 指挥中心**：Vue 3.5、Vite 8、Pinia、Element Plus、ECharts 与 MapLibre GL。
 - **企业工程实践**：JWT 资源服务器、基于 `tenant_id` 的数据隔离、Flyway、Problem Details 错误响应、乐观锁、审计记录、健康检查和 CI。
-- **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别 → 告警队列 → 人工处置 → 审计留痕。
+- **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别（当前实现超速规则） → 告警队列 → 人工处置 → 审计留痕。
 - **历史回溯**：按车辆与终端上报时间查询轨迹、计算里程，并在 MapLibre 时间轴上播放、暂停、倍速和拖动回放。
 - **无需外部地图密钥**：MapLibre 使用代码内 GeoJSON 路网与园区围栏，离线也能展示。
 
@@ -35,7 +35,8 @@
 | Netty TCP 接入和 0x0200 位置入库 | 已实现 |
 | 虚拟 808 终端 | 已实现 |
 | JWT/RBAC、租户上下文、审计 | 已实现基础闭环 |
-| 车辆态势、车辆档案、告警处置 | 已实现 |
+| 车辆态势、车辆档案（含终端号）、告警处置 | 已实现 |
+| 风险规则 | 已实现超速告警（808 入库与模拟推演）；围栏、疲劳、异常停车、设备离线目前为类型定义与演示种子数据 |
 | PostgreSQL/PostGIS + Flyway | 已提供配置和 V1/V2 建表迁移 |
 | 历史轨迹、时间轴回放、SSE 实时推送 | 已实现，含范围与数据量限制 |
 | Kafka 轨迹总线、TimescaleDB 分区 | 下一阶段，不在当前代码中虚假标记 |
@@ -157,14 +158,17 @@ cd backend
 mvn verify
 
 cd ../frontend
+npm test
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
-测试覆盖协议帧转义、校验码、位置字段、TCP 半包/粘包、轨迹写入、查询范围与数量限制，以及 SSE 租户隔离推送。
+测试覆盖协议帧转义、校验码、位置字段、TCP 半包/粘包、轨迹写入、查询范围与数量限制、SSE 租户隔离推送、登录与租户隔离、告警处置审计，以及前端 808 解码和静态演示的 Playwright 流程。
 
 ## 安全说明
 
-仓库中的 `demo123`、默认 JWT 密钥和固定租户只用于本地演示。生产部署必须通过环境变量替换密钥，使用 OIDC/OAuth 2.1、TLS、PostgreSQL RLS、密钥管理和真实账号体系。
+仓库中的 `demo123`、默认 JWT 密钥和固定租户只用于本地演示。启用 `SPRING_PROFILES_ACTIVE=prod` 时，后端会拒绝使用仓库里的默认 JWT 密钥，并建议配合 PostgreSQL 运行。真实生产部署还必须通过环境变量替换密钥，使用 OIDC/OAuth 2.1、TLS、PostgreSQL RLS、密钥管理和真实账号体系；`DemoDataInitializer` 的演示账号和数据只适用于展示环境。
 
 ## 简历写法
 

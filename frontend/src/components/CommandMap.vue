@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, watch, type PropType } from 'vue'
+import '../mapWorker'
 import * as maplibregl from 'maplibre-gl'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { Vehicle } from '../types'

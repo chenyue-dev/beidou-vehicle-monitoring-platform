@@ -9,6 +9,7 @@ export interface Vehicle {
   plateNo: string
   vehicleName: string
   vehicleType: string
+  terminalId: string | null
   edition: ServiceEdition
   status: VehicleStatus
   driverName: string | null

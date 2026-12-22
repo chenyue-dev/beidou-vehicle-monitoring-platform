@@ -22,6 +22,11 @@ $env:VITE_DEMO_MODE="true"
 $env:VITE_BASE_PATH="/beidou-vehicle-monitoring-platform/"
 npm run build
 npm run preview
+
+# 自动化测试（首次运行 E2E 需要安装浏览器）
+npm test
+npx playwright install chromium
+npm run test:e2e
 ```
 
 任何推送到 `main` 且修改了 `frontend/**` 的提交都会触发自动部署；也可以在 GitHub Actions 里手动运行 `Deploy frontend to GitHub Pages`。
@@ -40,6 +45,10 @@ npm run preview
    - `BEIDOU_DEMO_MODE=false`
    - `BEIDOU_API_BASE=https://你的后端域名`
 4. 手动运行一次 `Deploy frontend to GitHub Pages`。
+
+### 生产模式
+
+如果后端用于真实生产环境而不是展示环境，请设置 `SPRING_PROFILES_ACTIVE=prod`。此时后端会拒绝仓库中的默认 JWT 密钥，必须提供至少 32 字节的随机 `JWT_SECRET`，并按 PostgreSQL 要求配置 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`。当前 `DemoDataInitializer` 的演示账号和数据只适用于展示环境，正式上线前应替换为真实账号体系。
 
 ### 参考：Northflank 部署后端
 
@@ -63,6 +72,8 @@ DEMO_SIMULATION_ENABLED=true
 6. 部署后确认 `https://你的后端域名/actuator/health` 返回 `UP`，再按上面“切换为真实后端”的步骤设置 GitHub 变量。
 
 > 说明：Northflank 的 H2 数据在容器重启后会重置。Render 免费档虽然无需绑卡、支持 Docker，但免费实例 15 分钟无访问会休眠，且内存只有 512MB，需要额外处理启动端口与休眠问题，当前没有作为默认方案。
+
+Docker Compose 默认只把前端映射到宿主机所有网卡的 `8081`；前端 Nginx 已为 `/api/stream/` 关闭代理缓冲并延长超时，后端 `8080`、808 网关 `8686` 和 PostgreSQL `5432` 只绑定本机回环地址，不会被公网访问。
 
 ## 本地完整后端
 

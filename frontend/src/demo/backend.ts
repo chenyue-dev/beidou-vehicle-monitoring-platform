@@ -244,10 +244,11 @@ export class DemoBackend {
     for (let index = 0; index < points.length; index += 1) {
       const previous = points[Math.max(0, index - 1)]
       const next = points[Math.min(points.length - 1, index + 1)]
-      points[index].directionDegrees = round(
-        bearing(previous.latitude, previous.longitude, next.latitude, next.longitude),
-        1,
-      )
+      points[index].directionDegrees =
+        round(
+          bearing(previous.latitude, previous.longitude, next.latitude, next.longitude),
+          1,
+        ) % 360
     }
 
     let totalKm = 0

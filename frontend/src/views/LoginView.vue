@@ -43,11 +43,11 @@ async function submit() {
         融合北斗时空数据、JT/T 808 协议接入与园区作业闭环，
         让每一辆特种车辆都可见、可控、可追溯。
       </p>
-      <div class="story-stats">
-        <div><strong>808</strong><span>协议接入</span></div>
-        <div><strong>10Hz</strong><span>位置解析</span></div>
-        <div><strong>100%</strong><span>处置留痕</span></div>
-      </div>
+        <div class="story-stats">
+          <div><strong>808</strong><span>协议接入</span></div>
+          <div><strong>TCP</strong><span>终端接入</span></div>
+          <div><strong>100%</strong><span>处置留痕</span></div>
+        </div>
     </section>
 
     <section class="login-panel">

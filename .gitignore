@@ -16,3 +16,6 @@ frontend/.npm-cache/
 work/
 outputs/
 releases/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/

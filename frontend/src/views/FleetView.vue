@@ -30,7 +30,7 @@ onMounted(() => {
     <section class="page-heading">
       <div>
         <div class="eyebrow">FLEET ASSET REGISTRY</div>
-        <h1>车辆资产与终端绑定</h1>
+        <h1>车辆资产与终端台账</h1>
         <p>统一管理车辆、驾驶人、北斗终端和服务版本。</p>
       </div>
       <button class="primary-button" @click="fleet.refresh()">同步最新状态</button>
@@ -52,6 +52,11 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="车辆类型" min-width="130">
           <template #default="{ row }">{{ typeLabels[row.vehicleType] ?? row.vehicleType }}</template>
+        </el-table-column>
+        <el-table-column label="北斗终端" min-width="150">
+          <template #default="{ row }">
+            <span class="terminal-id">{{ row.terminalId ?? '未绑定' }}</span>
+          </template>
         </el-table-column>
         <el-table-column label="业务域" min-width="110">
           <template #default="{ row }">
