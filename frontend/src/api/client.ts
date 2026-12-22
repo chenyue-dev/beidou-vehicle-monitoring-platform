@@ -92,6 +92,13 @@ export const api = {
     if (demo) return demo.resolveAlarm(id)
     return request<Alarm>(`/api/alarms/${id}/resolve`, { method: 'POST' })
   },
+  bindTerminal(vehicleId: string, terminalId: string) {
+    if (demo) return demo.bindTerminal(vehicleId, terminalId)
+    return request<Vehicle>(`/api/vehicles/${encodeURIComponent(vehicleId)}/terminal`, {
+      method: 'PATCH',
+      body: JSON.stringify({ terminalId }),
+    })
+  },
   tick() {
     if (demo) return demo.tick()
     return request<{ status: string; message: string }>('/api/simulation/tick', { method: 'POST' })

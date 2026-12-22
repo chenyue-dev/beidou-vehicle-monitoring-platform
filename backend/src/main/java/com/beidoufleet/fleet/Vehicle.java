@@ -119,6 +119,10 @@ public class Vehicle {
         this.riskLevel = riskLevel;
     }
 
+    public void bindTerminal(String terminalId) {
+        this.terminalId = terminalId;
+    }
+
     public String getId() {
         return id;
     }

@@ -25,6 +25,12 @@ test.describe('GitHub Pages static demo', () => {
     await page.goto('fleet')
     await expect(page.locator('.el-table__body tbody tr')).toHaveCount(12)
     await expect(page.locator('.fleet-table-panel')).toContainText('013800000001')
+    await page.getByRole('button', { name: '更换终端' }).first().click()
+    const messageBox = page.locator('.el-message-box')
+    await expect(messageBox).toBeVisible()
+    await messageBox.locator('.el-message-box__input input').fill('013800000099')
+    await messageBox.getByRole('button', { name: '保存' }).click()
+    await expect(page.locator('.fleet-table-panel')).toContainText('013800000099')
 
     await page.goto('tracks')
     await page.getByRole('button', { name: '查询轨迹' }).click()

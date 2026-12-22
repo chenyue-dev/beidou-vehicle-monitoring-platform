@@ -5,6 +5,7 @@ import com.beidoufleet.alarm.AlarmEventRepository;
 import com.beidoufleet.alarm.AlarmLevel;
 import com.beidoufleet.alarm.AlarmStatus;
 import com.beidoufleet.alarm.AlarmType;
+import com.beidoufleet.alarm.GeofenceService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
@@ -30,6 +31,7 @@ public class SimulationService {
     private final AlarmEventRepository alarms;
     private final TrackPointService trackPoints;
     private final FleetEventService events;
+    private final GeofenceService geofenceService;
     private final String tenantId;
     private final boolean enabled;
 
@@ -38,6 +40,7 @@ public class SimulationService {
             AlarmEventRepository alarms,
             TrackPointService trackPoints,
             FleetEventService events,
+            GeofenceService geofenceService,
             @Value("${app.demo.tenant-id}") String tenantId,
             @Value("${app.demo.simulation-enabled}") boolean enabled
     ) {
@@ -45,6 +48,7 @@ public class SimulationService {
         this.alarms = alarms;
         this.trackPoints = trackPoints;
         this.events = events;
+        this.geofenceService = geofenceService;
         this.tenantId = tenantId;
         this.enabled = enabled;
     }
@@ -81,10 +85,16 @@ public class SimulationService {
                             saved.getLongitude().doubleValue()
                     )).setScale(2, RoundingMode.HALF_UP)
             );
+            geofenceService.evaluate(saved, reportedAt);
             events.publishVehicle(tenantId, saved);
 
             if (speed.doubleValue() > 45 && random.nextDouble() < 0.08
-                    && !alarms.existsByTenantIdAndVehicleIdAndStatusNot(tenantId, vehicle.getId(), AlarmStatus.RESOLVED)) {
+                    && !alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
+                    tenantId,
+                    vehicle.getId(),
+                    AlarmType.SPEEDING,
+                    AlarmStatus.RESOLVED
+            )) {
                 createSpeedingAlarm(vehicle);
             }
         }

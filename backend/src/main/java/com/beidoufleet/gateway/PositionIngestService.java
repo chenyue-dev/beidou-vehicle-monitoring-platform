@@ -5,6 +5,7 @@ import com.beidoufleet.alarm.AlarmEventRepository;
 import com.beidoufleet.alarm.AlarmLevel;
 import com.beidoufleet.alarm.AlarmStatus;
 import com.beidoufleet.alarm.AlarmType;
+import com.beidoufleet.alarm.GeofenceService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
@@ -32,6 +33,7 @@ public class PositionIngestService {
     private final AlarmEventRepository alarms;
     private final TrackPointService trackPoints;
     private final FleetEventService events;
+    private final GeofenceService geofenceService;
     private final String tenantId;
 
     public PositionIngestService(
@@ -39,12 +41,14 @@ public class PositionIngestService {
             AlarmEventRepository alarms,
             TrackPointService trackPoints,
             FleetEventService events,
+            GeofenceService geofenceService,
             @Value("${app.demo.tenant-id}") String tenantId
     ) {
         this.vehicles = vehicles;
         this.alarms = alarms;
         this.trackPoints = trackPoints;
         this.events = events;
+        this.geofenceService = geofenceService;
         this.tenantId = tenantId;
     }
 
@@ -79,13 +83,19 @@ public class PositionIngestService {
                 BigDecimal.valueOf(location.directionDegrees()).setScale(2, RoundingMode.HALF_UP),
                 reportedAt
         );
+        geofenceService.evaluate(saved, reportedAt);
         events.publishVehicle(tenantId, saved);
         log.info("JT/T 808 position accepted: terminal={}, messageSerial={}, lat={}, lng={}, speed={}",
                 frame.terminalId(), frame.serialNumber(), location.latitude(), location.longitude(), location.speedKph());
     }
 
     private void createOverspeedAlarmIfAbsent(Vehicle vehicle, double speed, Instant reportedAt) {
-        if (alarms.existsByTenantIdAndVehicleIdAndStatusNot(tenantId, vehicle.getId(), AlarmStatus.RESOLVED)) {
+        if (alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
+                tenantId,
+                vehicle.getId(),
+                AlarmType.SPEEDING,
+                AlarmStatus.RESOLVED
+        )) {
             return;
         }
         AlarmEvent saved = alarms.save(new AlarmEvent(

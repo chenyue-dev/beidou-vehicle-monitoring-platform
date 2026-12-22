@@ -23,6 +23,7 @@ const VEHICLE_ORDER = [
   'PASSENGER_BUS',
   'DANGEROUS_GOODS',
 ] as const
+const GEOFENCE_NAME = '高空作业禁行区'
 
 function round(value: number, digits: number): number {
   const factor = 10 ** digits
@@ -161,6 +162,25 @@ export class DemoBackend {
     alarm.assignee = 'admin'
     alarm.handledAt = new Date().toISOString()
     return clone(alarm)
+  }
+
+  async bindTerminal(vehicleId: string, terminalId: string): Promise<Vehicle> {
+    const vehicle = this.fleet.find((item) => item.id === vehicleId)
+    if (!vehicle) {
+      throw new Error('车辆不存在')
+    }
+    const normalized = (terminalId ?? '').trim().toUpperCase()
+    if (normalized && !/^[0-9A-F]{12}$/.test(normalized)) {
+      throw new Error('北斗终端号必须为 12 位十六进制')
+    }
+    if (
+      normalized &&
+      this.fleet.some((item) => item.id !== vehicleId && item.terminalId === normalized)
+    ) {
+      throw new Error('该终端已绑定其他车辆')
+    }
+    vehicle.terminalId = normalized || null
+    return clone(vehicle)
   }
 
   async tick(): Promise<{ status: string; message: string }> {
@@ -325,10 +345,40 @@ export class DemoBackend {
       vehicle.lastSeenAt = new Date().toISOString()
       changed.push(vehicle)
       if (
+        this.inGeofence(vehicle) &&
+        !this.alarmList.some(
+          (alarm) =>
+            alarm.vehicleId === vehicle.id &&
+            alarm.type === 'GEOFENCE' &&
+            alarm.status !== 'RESOLVED',
+        )
+      ) {
+        const now = new Date()
+        vehicle.riskLevel = 'HIGH'
+        const alarm: Alarm = {
+          id: crypto.randomUUID(),
+          vehicleId: vehicle.id,
+          vehiclePlate: vehicle.plateNo,
+          vehicleName: vehicle.vehicleName,
+          type: 'GEOFENCE',
+          level: 'HIGH',
+          status: 'OPEN',
+          summary: `车辆进入${GEOFENCE_NAME}`,
+          occurredAt: now.toISOString(),
+          assignee: null,
+          handledAt: null,
+        }
+        this.alarmList.unshift(alarm)
+        created.push(alarm)
+      }
+      if (
         vehicle.speedKph > 45 &&
         Math.random() < 0.08 &&
         !this.alarmList.some(
-          (alarm) => alarm.vehicleId === vehicle.id && alarm.status !== 'RESOLVED',
+          (alarm) =>
+            alarm.vehicleId === vehicle.id &&
+            alarm.type === 'SPEEDING' &&
+            alarm.status !== 'RESOLVED',
         )
       ) {
         const now = new Date()
@@ -354,6 +404,15 @@ export class DemoBackend {
       changed.forEach((vehicle) => stream.emit('vehicle-position', clone(vehicle)))
       created.forEach((alarm) => stream.emit('alarm-created', clone(alarm)))
     })
+  }
+
+  private inGeofence(vehicle: Vehicle): boolean {
+    return (
+      vehicle.latitude >= 30.895 &&
+      vehicle.latitude <= 30.9 &&
+      vehicle.longitude >= 121.88 &&
+      vehicle.longitude <= 121.888
+    )
   }
 
   private summary(): DashboardSummary {

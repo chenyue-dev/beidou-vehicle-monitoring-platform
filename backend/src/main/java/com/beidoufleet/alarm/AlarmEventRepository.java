@@ -21,4 +21,11 @@ public interface AlarmEventRepository extends JpaRepository<AlarmEvent, String> 
     List<AlarmEvent> findAllByTenantIdAndOccurredAtAfterOrderByOccurredAt(String tenantId, Instant since);
 
     boolean existsByTenantIdAndVehicleIdAndStatusNot(String tenantId, String vehicleId, AlarmStatus status);
+
+    boolean existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
+            String tenantId,
+            String vehicleId,
+            AlarmType alarmType,
+            AlarmStatus status
+    );
 }

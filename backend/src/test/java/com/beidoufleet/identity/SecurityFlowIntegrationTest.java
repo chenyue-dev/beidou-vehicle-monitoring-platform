@@ -11,7 +11,9 @@ import com.beidoufleet.alarm.AuditLogRepository;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.ServiceEdition;
 import com.beidoufleet.fleet.Vehicle;
+import com.beidoufleet.fleet.VehicleController;
 import com.beidoufleet.fleet.VehicleRepository;
+import com.beidoufleet.fleet.VehicleView;
 import com.beidoufleet.fleet.VehicleStatus;
 import com.beidoufleet.fleet.VehicleType;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +58,9 @@ class SecurityFlowIntegrationTest {
 
     @Autowired
     private VehicleRepository vehicles;
+
+    @Autowired
+    private VehicleController vehicleController;
 
     @AfterEach
     void clearSecurityContext() {
@@ -145,6 +150,45 @@ class SecurityFlowIntegrationTest {
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         assertThat(alarms.findByIdAndTenantId("alm-tenant-b", "tenant-b").orElseThrow().getStatus())
                 .isEqualTo(AlarmStatus.OPEN);
+    }
+
+    @Test
+    void fleetAdminCanBindReplaceAndUnbindTerminalWithinTenant() {
+        authenticate("demo-park", "admin", "FLEET_ADMIN", "DISPATCHER");
+
+        VehicleView bound = vehicleController.bindTerminal(
+                "veh-001",
+                new VehicleController.TerminalBindingRequest("013800000099")
+        );
+        assertThat(bound.terminalId()).isEqualTo("013800000099");
+        assertThat(auditLogs.findAll())
+                .filteredOn(entry -> "veh-001".equals(entry.getTargetId()))
+                .extracting(AuditLog::getAction)
+                .containsExactlyInAnyOrder("TERMINAL_BIND");
+
+        assertThatThrownBy(() -> vehicleController.bindTerminal(
+                "veh-002",
+                new VehicleController.TerminalBindingRequest("013800000099")
+        ))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        assertThatThrownBy(() -> vehicleController.bindTerminal(
+                "veh-001",
+                new VehicleController.TerminalBindingRequest("not-a-terminal")
+        ))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        VehicleView unbound = vehicleController.bindTerminal(
+                "veh-001",
+                new VehicleController.TerminalBindingRequest("  ")
+        );
+        assertThat(unbound.terminalId()).isNull();
+        assertThat(auditLogs.findAll())
+                .filteredOn(entry -> "veh-001".equals(entry.getTargetId()))
+                .extracting(AuditLog::getAction)
+                .containsExactlyInAnyOrder("TERMINAL_BIND", "TERMINAL_UNBIND");
     }
 
     private void authenticate(String tenantId, String username, String... roles) {

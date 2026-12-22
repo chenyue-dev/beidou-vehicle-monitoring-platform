@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { api } from '../api/client'
 import { useFleetStore } from '../stores/fleet'
 import type { Vehicle } from '../types'
 
@@ -20,6 +22,34 @@ function statusText(vehicle: Vehicle) {
   return { ONLINE: '运行中', IDLE: '待命', OFFLINE: '离线', MAINTENANCE: '维保中' }[vehicle.status]
 }
 
+async function bindTerminal(vehicle: Vehicle) {
+  let terminalId = ''
+  try {
+    const result = await ElMessageBox.prompt(
+      '请输入 12 位北斗终端号，留空表示解绑。',
+      `${vehicle.plateNo} · 终端绑定`,
+      {
+        inputValue: vehicle.terminalId ?? '',
+        inputPlaceholder: '例如 013800000001',
+        inputPattern: /^$|^[0-9A-Fa-f]{12}$/,
+        inputErrorMessage: '终端号必须为 12 位十六进制',
+        confirmButtonText: '保存',
+        cancelButtonText: '取消',
+      },
+    )
+    terminalId = (result.value ?? '').trim().toUpperCase()
+  } catch {
+    return
+  }
+  try {
+    await api.bindTerminal(vehicle.id, terminalId)
+    ElMessage.success(terminalId ? '终端绑定已更新' : '终端已解绑')
+    await fleet.refresh()
+  } catch (exception) {
+    ElMessage.error(exception instanceof Error ? exception.message : '终端绑定失败')
+  }
+}
+
 onMounted(() => {
   if (!fleet.vehicles.length) fleet.refresh()
 })
@@ -30,8 +60,8 @@ onMounted(() => {
     <section class="page-heading">
       <div>
         <div class="eyebrow">FLEET ASSET REGISTRY</div>
-        <h1>车辆资产与终端台账</h1>
-        <p>统一管理车辆、驾驶人、北斗终端和服务版本。</p>
+        <h1>车辆资产与终端绑定</h1>
+        <p>统一管理车辆、驾驶人、北斗终端绑定关系和服务版本。</p>
       </div>
       <button class="primary-button" @click="fleet.refresh()">同步最新状态</button>
     </section>
@@ -79,6 +109,13 @@ onMounted(() => {
         <el-table-column label="风险" width="90">
           <template #default="{ row }">
             <span :class="['risk-tag', row.riskLevel.toLowerCase()]">{{ row.riskLevel }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="终端操作" width="120">
+          <template #default="{ row }">
+            <el-button size="small" text type="primary" @click="bindTerminal(row)">
+              {{ row.terminalId ? '更换终端' : '绑定终端' }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>

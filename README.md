@@ -23,7 +23,7 @@
 - **Netty TCP 协议网关**：处理 0x7E 帧边界、粘包、半包、转义、异或校验和、终端绑定与 0x0200 位置解析。
 - **Vue 3 + TypeScript 指挥中心**：Vue 3.5、Vite 8、Pinia、Element Plus、ECharts 与 MapLibre GL。
 - **企业工程实践**：JWT 资源服务器、基于 `tenant_id` 的数据隔离、Flyway、Problem Details 错误响应、乐观锁、审计记录、健康检查和 CI。
-- **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别（当前实现超速规则） → 告警队列 → 人工处置 → 审计留痕。
+- **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别（当前实现超速与围栏规则） → 告警队列 → 人工处置 → 审计留痕。
 - **历史回溯**：按车辆与终端上报时间查询轨迹、计算里程，并在 MapLibre 时间轴上播放、暂停、倍速和拖动回放。
 - **无需外部地图密钥**：MapLibre 使用代码内 GeoJSON 路网与园区围栏，离线也能展示。
 
@@ -35,8 +35,8 @@
 | Netty TCP 接入和 0x0200 位置入库 | 已实现 |
 | 虚拟 808 终端 | 已实现 |
 | JWT/RBAC、租户上下文、审计 | 已实现基础闭环 |
-| 车辆态势、车辆档案（含终端号）、告警处置 | 已实现 |
-| 风险规则 | 已实现超速告警（808 入库与模拟推演）；围栏、疲劳、异常停车、设备离线目前为类型定义与演示种子数据 |
+| 车辆态势、车辆档案与终端绑定、告警处置 | 已实现；支持绑定、更换、解绑北斗终端并记录审计 |
+| 风险规则 | 已实现超速与矩形围栏告警（808 入库与模拟推演）；疲劳、异常停车、设备离线目前为类型定义与演示种子数据 |
 | PostgreSQL/PostGIS + Flyway | 已提供配置和 V1/V2 建表迁移 |
 | 历史轨迹、时间轴回放、SSE 实时推送 | 已实现，含范围与数据量限制 |
 | Kafka 轨迹总线、TimescaleDB 分区 | 下一阶段，不在当前代码中虚假标记 |
@@ -142,6 +142,7 @@ compose.yml                    PostgreSQL/PostGIS 与 Redis
 | POST | `/api/auth/login` | 签发演示 JWT |
 | GET | `/api/dashboard/summary` | 指挥中心指标、趋势与车辆结构 |
 | GET | `/api/vehicles` | 当前租户车辆列表 |
+| PATCH | `/api/vehicles/{id}/terminal` | 绑定、更换或解绑北斗终端（FLEET_ADMIN） |
 | GET | `/api/vehicles/{id}/track?from=&to=` | 查询最长 24 小时、最多 5000 点的历史轨迹 |
 | GET | `/api/stream/fleet` | SSE 推送车辆位置、新建告警与心跳 |
 | GET | `/api/alarms` | 当前租户告警队列 |
@@ -187,6 +188,6 @@ npm run test:e2e
 
 1. 接入 Kafka，将协议解析与轨迹、告警计算解耦，并增加幂等消费。
 2. 将当前历史轨迹表升级为 TimescaleDB 按天分区，并增加降采样与超长轨迹导出。
-3. 增加电子围栏 PostGIS 空间判定和作业路线规划。
+3. 将当前矩形围栏升级为 PostGIS 空间判定，并增加作业路线规划。
 4. 扩展 808 注册、鉴权、心跳、参数下发、驾驶记录和监管平台交换。
 5. 增加 Testcontainers、协议压测、OpenTelemetry 和 Grafana。

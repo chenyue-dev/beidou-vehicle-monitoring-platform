@@ -51,6 +51,18 @@ describe('DemoBackend', () => {
     await expect(backend.resolveAlarm('missing-alarm')).rejects.toThrow('告警不存在')
   })
 
+  it('binds, replaces and unbinds terminals while rejecting duplicates', async () => {
+    const backend = new DemoBackend()
+
+    const bound = await backend.bindTerminal('veh-001', '013800000099')
+    expect(bound.terminalId).toBe('013800000099')
+    await expect(backend.bindTerminal('veh-002', '013800000099')).rejects.toThrow('已绑定')
+    await expect(backend.bindTerminal('veh-001', 'bad')).rejects.toThrow('12 位十六进制')
+
+    const unbound = await backend.bindTerminal('veh-001', ' ')
+    expect(unbound.terminalId).toBeNull()
+  })
+
   it('generates a bounded historical track within the requested range', async () => {
     const backend = new DemoBackend()
     const to = new Date()

@@ -47,6 +47,12 @@ app:
   jt808:
     gateway-enabled: ${JT808_GATEWAY_ENABLED:true}
     port: ${JT808_PORT:8686}
+  geofence:
+    name: 高空作业禁行区
+    min-latitude: 30.895
+    max-latitude: 30.900
+    min-longitude: 121.880
+    max-longitude: 121.888
   track:
     max-query-range: ${TRACK_MAX_QUERY_RANGE:PT24H}
     max-points: ${TRACK_MAX_POINTS:5000}
