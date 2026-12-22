@@ -2,6 +2,7 @@ package com.beidoufleet.track;
 
 import com.beidoufleet.alarm.AlarmEventRepository;
 import com.beidoufleet.alarm.GeofenceService;
+import com.beidoufleet.alarm.ParkingRuleService;
 import com.beidoufleet.fleet.VehicleRepository;
 import com.beidoufleet.gateway.PositionIngestService;
 import com.beidoufleet.protocol.Jt808Frame;
@@ -55,6 +56,9 @@ class TrackPointIntegrationTest {
     @Autowired
     private GeofenceService geofenceService;
 
+    @Autowired
+    private ParkingRuleService parkingRuleService;
+
     @Test
     void jt808PositionIsStoredWithTerminalTimeAndDirection() {
         Instant reportedAt = Instant.now().minus(2, ChronoUnit.SECONDS);
@@ -97,6 +101,7 @@ class TrackPointIntegrationTest {
                 new TrackPointService(trackPoints),
                 events,
                 geofenceService,
+                parkingRuleService,
                 "demo-park",
                 true
         );

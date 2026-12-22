@@ -57,12 +57,17 @@ app:
   track:
     max-query-range: ${TRACK_MAX_QUERY_RANGE:PT24H}
     max-points: ${TRACK_MAX_POINTS:5000}
+    retention: ${TRACK_RETENTION:P7D}
+    cleanup-interval-ms: ${TRACK_CLEANUP_INTERVAL_MS:3600000}
+    cleanup-initial-delay-ms: ${TRACK_CLEANUP_INITIAL_DELAY_MS:300000}
   stream:
     heartbeat-interval-ms: ${SSE_HEARTBEAT_INTERVAL_MS:15000}
   alarm:
     offline-threshold: ${OFFLINE_THRESHOLD:PT10M}
     offline-check-interval-ms: ${OFFLINE_CHECK_INTERVAL_MS:60000}
     offline-initial-delay-ms: ${OFFLINE_INITIAL_DELAY_MS:60000}
+    parking-speed-threshold-kph: ${PARKING_SPEED_THRESHOLD_KPH:1.0}
+    parking-timeout: ${PARKING_TIMEOUT:PT10M}
 
 logging:
   level:

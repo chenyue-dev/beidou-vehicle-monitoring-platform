@@ -6,6 +6,7 @@ import com.beidoufleet.alarm.AlarmLevel;
 import com.beidoufleet.alarm.AlarmStatus;
 import com.beidoufleet.alarm.AlarmType;
 import com.beidoufleet.alarm.GeofenceService;
+import com.beidoufleet.alarm.ParkingRuleService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
@@ -34,6 +35,7 @@ public class PositionIngestService {
     private final TrackPointService trackPoints;
     private final FleetEventService events;
     private final GeofenceService geofenceService;
+    private final ParkingRuleService parkingRuleService;
     private final String tenantId;
 
     public PositionIngestService(
@@ -42,6 +44,7 @@ public class PositionIngestService {
             TrackPointService trackPoints,
             FleetEventService events,
             GeofenceService geofenceService,
+            ParkingRuleService parkingRuleService,
             @Value("${app.demo.tenant-id}") String tenantId
     ) {
         this.vehicles = vehicles;
@@ -49,6 +52,7 @@ public class PositionIngestService {
         this.trackPoints = trackPoints;
         this.events = events;
         this.geofenceService = geofenceService;
+        this.parkingRuleService = parkingRuleService;
         this.tenantId = tenantId;
     }
 
@@ -84,6 +88,7 @@ public class PositionIngestService {
                 reportedAt
         );
         geofenceService.evaluate(saved, reportedAt);
+        parkingRuleService.evaluate(saved, reportedAt);
         events.publishVehicle(tenantId, saved);
         log.info("JT/T 808 position accepted: terminal={}, messageSerial={}, lat={}, lng={}, speed={}",
                 frame.terminalId(), frame.serialNumber(), location.latitude(), location.longitude(), location.speedKph());

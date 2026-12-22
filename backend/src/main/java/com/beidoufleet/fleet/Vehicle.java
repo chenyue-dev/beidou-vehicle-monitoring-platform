@@ -61,6 +61,9 @@ public class Vehicle {
     @Column(name = "terminal_id")
     private String terminalId;
 
+    @Column(name = "parked_since")
+    private Instant parkedSince;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -133,6 +136,18 @@ public class Vehicle {
     public void markOffline() {
         this.status = VehicleStatus.OFFLINE;
         this.speedKph = BigDecimal.ZERO;
+    }
+
+    public Instant getParkedSince() {
+        return parkedSince;
+    }
+
+    public void markParkedSince(Instant parkedSince) {
+        this.parkedSince = parkedSince;
+    }
+
+    public void clearParkedSince() {
+        this.parkedSince = null;
     }
 
     public String getId() {
