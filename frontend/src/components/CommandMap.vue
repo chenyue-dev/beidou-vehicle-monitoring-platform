@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, watch, type PropType } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch, type PropType } from 'vue'
 import '../mapWorker'
 import * as maplibregl from 'maplibre-gl'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
@@ -16,6 +16,7 @@ const emit = defineEmits<{
 
 let map: MapLibreMap | null = null
 let container: HTMLElement | null = null
+const basemapLoading = ref(true)
 const markers = new Map<string, Marker>()
 
 const operatingZone = {
@@ -108,8 +109,12 @@ onMounted(async () => {
     }),
     'bottom-right',
   )
-  if (localMap.isStyleLoaded()) addOperatingZone(localMap)
-  else localMap.once('load', () => addOperatingZone(localMap))
+  const markBasemapReady = () => {
+    basemapLoading.value = false
+    addOperatingZone(localMap)
+  }
+  if (localMap.isStyleLoaded()) markBasemapReady()
+  else localMap.once('load', markBasemapReady)
   syncMarkers()
 })
 
@@ -127,6 +132,9 @@ onUnmounted(() => {
   <div class="map-shell">
     <div id="command-map" class="command-map"></div>
     <div class="map-scanline"></div>
+    <div v-if="basemapLoading" class="map-loading">
+      <span class="live-dot"></span>正在加载真实底图…
+    </div>
     <div class="map-caption">
       <span class="live-dot"></span>
       <span>LIVE VEHICLE POSITIONS</span>

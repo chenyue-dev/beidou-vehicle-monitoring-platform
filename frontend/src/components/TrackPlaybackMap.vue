@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import '../mapWorker'
 import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
@@ -13,6 +13,7 @@ const props = defineProps<{
 
 let map: MapLibreMap | null = null
 let currentMarker: Marker | null = null
+const basemapLoading = ref(true)
 
 function lineData() {
   return {
@@ -105,6 +106,7 @@ onMounted(async () => {
     'bottom-right',
   )
   const setupTrackLayers = () => {
+    basemapLoading.value = false
     if (localMap.getSource('playback-track')) {
       syncTrack()
       syncCurrentPoint()
@@ -184,6 +186,9 @@ onUnmounted(() => {
   <div class="track-map-shell">
     <div id="track-playback-map" class="track-playback-map"></div>
     <div class="map-scanline"></div>
+    <div v-if="basemapLoading" class="map-loading">
+      <span class="live-dot"></span>正在加载真实底图…
+    </div>
     <div class="map-caption">
       <span class="live-dot"></span>
       <span>HISTORICAL TRACK · WGS84</span>
