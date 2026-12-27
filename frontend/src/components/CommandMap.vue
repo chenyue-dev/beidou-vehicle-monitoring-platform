@@ -4,6 +4,7 @@ import '../mapWorker'
 import * as maplibregl from 'maplibre-gl'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { Vehicle } from '../types'
+import { createRasterStyle, getBasemap } from '../mapBasemap'
 
 const props = defineProps<{
   vehicles: Vehicle[]
@@ -16,64 +17,6 @@ const emit = defineEmits<{
 let map: MapLibreMap | null = null
 let container: HTMLElement | null = null
 const markers = new Map<string, Marker>()
-
-const roadNetwork = {
-  type: 'FeatureCollection',
-  features: [
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.865, 30.902],
-          [121.885, 30.906],
-          [121.91, 30.904],
-          [121.938, 30.912],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.878, 30.936],
-          [121.892, 30.922],
-          [121.9, 30.903],
-          [121.908, 30.878],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.888, 30.878],
-          [121.913, 30.89],
-          [121.928, 30.907],
-          [121.934, 30.934],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.866, 30.925],
-          [121.89, 30.917],
-          [121.915, 30.92],
-          [121.94, 30.928],
-        ],
-      },
-    },
-  ],
-}
 
 const operatingZone = {
   type: 'Feature',
@@ -125,10 +68,28 @@ function syncMarkers() {
   }
 }
 
+function addOperatingZone(localMap: MapLibreMap) {
+  if (localMap.getSource('operating-zone')) return
+  localMap.addSource('operating-zone', { type: 'geojson', data: operatingZone as never })
+  localMap.addLayer({
+    id: 'zone-fill',
+    type: 'fill',
+    source: 'operating-zone',
+    paint: { 'fill-color': '#1fbfa3', 'fill-opacity': 0.045 },
+  })
+  localMap.addLayer({
+    id: 'zone-line',
+    type: 'line',
+    source: 'operating-zone',
+    paint: { 'line-color': '#39d7c1', 'line-width': 1.2, 'line-opacity': 0.48, 'line-dasharray': [3, 3] },
+  })
+}
+
 onMounted(async () => {
   await nextTick()
   container = document.getElementById('command-map')
   if (!container) return
+  const basemap = getBasemap()
   const localMap = new maplibregl.Map({
     container,
     center: [121.902, 30.909],
@@ -136,43 +97,19 @@ onMounted(async () => {
     pitch: 28,
     bearing: -8,
     attributionControl: false,
-    style: {
-      version: 8,
-      sources: {
-        'road-network': { type: 'geojson', data: roadNetwork as never },
-        'operating-zone': { type: 'geojson', data: operatingZone as never },
-      },
-      layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#07131f' } },
-        {
-          id: 'zone-fill',
-          type: 'fill',
-          source: 'operating-zone',
-          paint: { 'fill-color': '#1fbfa3', 'fill-opacity': 0.045 },
-        },
-        {
-          id: 'zone-line',
-          type: 'line',
-          source: 'operating-zone',
-          paint: { 'line-color': '#39d7c1', 'line-width': 1.2, 'line-opacity': 0.48, 'line-dasharray': [3, 3] },
-        },
-        {
-          id: 'road-glow',
-          type: 'line',
-          source: 'road-network',
-          paint: { 'line-color': '#2fd4c2', 'line-width': 7, 'line-opacity': 0.05 },
-        },
-        {
-          id: 'roads',
-          type: 'line',
-          source: 'road-network',
-          paint: { 'line-color': '#355263', 'line-width': 1.5, 'line-opacity': 0.75 },
-        },
-      ],
-    },
+    style: basemap.styleUrl ?? createRasterStyle(basemap),
   })
   map = localMap
   localMap.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right')
+  localMap.addControl(
+    new maplibregl.AttributionControl({
+      compact: false,
+      ...(basemap.customAttribution ? { customAttribution: basemap.customAttribution } : {}),
+    }),
+    'bottom-right',
+  )
+  if (localMap.isStyleLoaded()) addOperatingZone(localMap)
+  else localMap.once('load', () => addOperatingZone(localMap))
   syncMarkers()
 })
 

@@ -810,6 +810,17 @@ a {
   filter: invert(0.8) sepia(0.3) saturate(0.3);
 }
 
+.maplibregl-ctrl-attrib {
+  background: rgba(5, 16, 24, 0.82) !important;
+  color: #86a8ad !important;
+  font-size: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #9dd9d1 !important;
+}
+
 .vehicle-detail {
   position: absolute;
   z-index: 3;

@@ -4,6 +4,7 @@ import '../mapWorker'
 import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { TrackPoint } from '../types'
+import { createRasterStyle, getBasemap } from '../mapBasemap'
 
 const props = defineProps<{
   points: TrackPoint[]
@@ -12,51 +13,6 @@ const props = defineProps<{
 
 let map: MapLibreMap | null = null
 let currentMarker: Marker | null = null
-
-const roadNetwork = {
-  type: 'FeatureCollection',
-  features: [
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.865, 30.902],
-          [121.885, 30.906],
-          [121.91, 30.904],
-          [121.938, 30.912],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.878, 30.936],
-          [121.892, 30.922],
-          [121.9, 30.903],
-          [121.908, 30.878],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {},
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [121.866, 30.925],
-          [121.89, 30.917],
-          [121.915, 30.92],
-          [121.94, 30.928],
-        ],
-      },
-    },
-  ],
-}
 
 function lineData() {
   return {
@@ -129,6 +85,7 @@ onMounted(async () => {
   await nextTick()
   const container = document.getElementById('track-playback-map')
   if (!container) return
+  const basemap = getBasemap()
   const localMap = new maplibregl.Map({
     container,
     center: [121.902, 30.909],
@@ -136,30 +93,17 @@ onMounted(async () => {
     pitch: 20,
     bearing: -5,
     attributionControl: false,
-    style: {
-      version: 8,
-      sources: {
-        'road-network': { type: 'geojson', data: roadNetwork as never },
-      },
-      layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#07131f' } },
-        {
-          id: 'road-glow',
-          type: 'line',
-          source: 'road-network',
-          paint: { 'line-color': '#2fd4c2', 'line-width': 7, 'line-opacity': 0.04 },
-        },
-        {
-          id: 'roads',
-          type: 'line',
-          source: 'road-network',
-          paint: { 'line-color': '#355263', 'line-width': 1.3, 'line-opacity': 0.62 },
-        },
-      ],
-    },
+    style: basemap.styleUrl ?? createRasterStyle(basemap),
   })
   map = localMap
   localMap.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right')
+  localMap.addControl(
+    new maplibregl.AttributionControl({
+      compact: false,
+      ...(basemap.customAttribution ? { customAttribution: basemap.customAttribution } : {}),
+    }),
+    'bottom-right',
+  )
   const setupTrackLayers = () => {
     if (localMap.getSource('playback-track')) {
       syncTrack()

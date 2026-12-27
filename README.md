@@ -25,7 +25,7 @@
 - **企业工程实践**：JWT 资源服务器、基于 `tenant_id` 的数据隔离、Flyway、Problem Details 错误响应、乐观锁、审计记录、健康检查和 CI。
 - **业务闭环**：实时车辆位置 → 轨迹留存 / SSE 推送 → 风险识别（超速、围栏、离线、异常停车与疲劳驾驶规则） → 告警队列 → 人工处置 → 审计留痕。
 - **历史回溯**：按车辆与终端上报时间查询轨迹、计算里程，并在 MapLibre 时间轴上播放、暂停、倍速和拖动回放。
-- **无需外部地图密钥**：MapLibre 使用代码内 GeoJSON 路网与园区围栏，离线也能展示。
+- **真实地图底图**：MapLibre 加载 OpenFreeMap（OpenStreetMap 数据）的真实道路和地名，无需地图 Key、注册或登录。
 
 ## 已实现与规划
 
@@ -72,6 +72,20 @@ npm run dev
 - 密码：`demo123`
 
 后端 REST 地址为 <http://localhost:8080>，JT/T 808 TCP 端口为 `8686`。
+
+前端默认使用免 Key、免注册的 OpenFreeMap 暗色真实底图。如需切换，可在 `frontend/.env.local` 中设置：
+
+```env
+# 可选 openfreemap-dark / openfreemap-positron / openfreemap-bright / osm / osm-de
+VITE_MAP_BASEMAP=openfreemap-dark
+# 或指定任意 MapLibre 样式 JSON 地址
+VITE_MAP_STYLE_URL=
+# 或使用包含 {z}/{x}/{y} 的栅格瓦片模板
+VITE_MAP_TILE_URL=
+VITE_MAP_ATTRIBUTION=
+```
+
+使用自定义样式时，请在地图样式或 `VITE_MAP_ATTRIBUTION` 中保留地图数据署名。真实底图需要联网加载。百度地图、高德地图等需要申请开发者 Key，并处理 WGS84 到 BD-09/GCJ-02 的坐标转换；当前版本默认不依赖这些账号。
 
 ### 一键容器启动
 
