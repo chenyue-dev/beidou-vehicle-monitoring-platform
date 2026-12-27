@@ -91,6 +91,9 @@ export interface TrackResponse {
   to: string
   distanceKm: number
   pointCount: number
+  downsampled: boolean
+  samplingStride: number
+  rawPointCount: number
   points: TrackPoint[]
 }
 

@@ -223,6 +223,9 @@ export class DemoBackend {
         to,
         distanceKm: 0,
         pointCount: 0,
+        downsampled: false,
+        samplingStride: 1,
+        rawPointCount: 0,
         points: [],
       }
     }
@@ -268,6 +271,9 @@ export class DemoBackend {
       to: points[points.length - 1]?.reportedAt ?? to,
       distanceKm: round(totalKm, 3),
       pointCount: points.length,
+      downsampled: false,
+      samplingStride: 1,
+      rawPointCount: points.length,
       points,
     }
   }

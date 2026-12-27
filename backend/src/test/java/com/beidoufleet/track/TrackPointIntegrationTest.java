@@ -131,9 +131,9 @@ class TrackPointIntegrationTest {
     }
 
     @Test
-    void rejectsQueryRangesLongerThanTwentyFourHours() {
+    void rejectsQueryRangesLongerThanConfiguredMaximum() {
         Instant to = Instant.now();
-        Instant from = to.minus(25, ChronoUnit.HOURS);
+        Instant from = to.minus(32, ChronoUnit.DAYS);
 
         assertThatThrownBy(() -> trackService.query("demo-park", "veh-001", from, to))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
@@ -143,7 +143,18 @@ class TrackPointIntegrationTest {
     }
 
     @Test
-    void rejectsQueriesThatExceedConfiguredPointLimit() {
+    void acceptsThirtyDayRange() {
+        Instant to = Instant.now();
+        Instant from = to.minus(30, ChronoUnit.DAYS);
+
+        TrackResponse response = trackService.query("demo-park", "veh-001", from, to);
+
+        assertThat(response.pointCount()).isZero();
+        assertThat(response.downsampled()).isFalse();
+    }
+
+    @Test
+    void downsamplesQueriesThatExceedConfiguredPointLimit() {
         Instant now = Instant.now();
         for (int index = 0; index < 3; index++) {
             trackPoints.save(new TrackPoint(
@@ -158,14 +169,19 @@ class TrackPointIntegrationTest {
             ));
         }
 
-        assertThatThrownBy(() -> trackService.query(
+        TrackResponse response = trackService.query(
                 "demo-park",
                 "veh-001",
                 now.minusSeconds(1),
                 now.plusSeconds(10)
-        )).isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
-            assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-            assertThat(exception.getReason()).contains("轨迹点超过");
-        });
+        );
+
+        assertThat(response.downsampled()).isTrue();
+        assertThat(response.samplingStride()).isEqualTo(2);
+        assertThat(response.rawPointCount()).isEqualTo(3);
+        assertThat(response.pointCount()).isEqualTo(2);
+        assertThat(response.pointCount()).isEqualTo(response.points().size());
+        assertThat(response.points().getFirst().reportedAt()).isEqualTo(now);
+        assertThat(response.points().getLast().reportedAt()).isEqualTo(now.plusSeconds(2));
     }
 }

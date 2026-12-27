@@ -12,6 +12,9 @@ public record TrackResponse(
         Instant to,
         BigDecimal distanceKm,
         int pointCount,
+        boolean downsampled,
+        int samplingStride,
+        long rawPointCount,
         List<TrackPointView> points
 ) {
 }

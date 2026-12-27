@@ -1963,7 +1963,7 @@ a {
 
 .track-query-form {
   display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(185px, 0.85fr) minmax(185px, 0.85fr) auto auto;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(185px, 0.85fr) minmax(185px, 0.85fr) auto auto auto;
   align-items: end;
   gap: 12px;
   padding: 16px 17px;
@@ -2014,6 +2014,16 @@ a {
   background: rgba(255, 108, 94, 0.06);
   color: #ff9e94;
   font-size: 10px;
+}
+
+.track-sampling-note {
+  margin: -4px 0 14px;
+  padding: 9px 12px;
+  border: 1px solid rgba(243, 180, 92, 0.22);
+  background: rgba(243, 180, 92, 0.06);
+  color: #c7a56d;
+  font-size: 10px;
+  line-height: 1.6;
 }
 
 .track-summary-strip {

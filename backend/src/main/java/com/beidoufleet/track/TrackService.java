@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -44,19 +45,34 @@ public class TrackService {
         Vehicle vehicle = vehicles.findByIdAndTenantId(vehicleId, tenantId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "车辆不存在"));
 
-        List<TrackPoint> points = trackPoints
-                .findByTenantIdAndVehicleIdAndReportedAtBetweenOrderByReportedAtAscIdAsc(
-                        tenantId,
-                        vehicleId,
-                        from,
-                        to,
-                        PageRequest.of(0, maxPoints + 1)
-                );
-        if (points.size() > maxPoints) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    "查询范围内轨迹点超过 " + maxPoints + " 个，请缩小时间范围"
+        long rawPointCount = trackPoints.countByTenantIdAndVehicleIdAndReportedAtBetween(
+                tenantId, vehicleId, from, to
+        );
+        boolean downsampled = rawPointCount > maxPoints;
+        int samplingStride = 1;
+        List<TrackPoint> points;
+        if (downsampled) {
+            samplingStride = (int) Math.max(
+                    1d,
+                    Math.ceil((rawPointCount - 1d) / Math.max(1, maxPoints - 1))
             );
+            points = trackPoints.findDownsampledByTenantIdAndVehicleIdAndReportedAtBetween(
+                    tenantId, vehicleId, from, to, samplingStride, rawPointCount
+            );
+            if (points.size() > maxPoints) {
+                List<TrackPoint> trimmed = new ArrayList<>(points.subList(0, maxPoints - 1));
+                trimmed.add(points.get(points.size() - 1));
+                points = trimmed;
+            }
+        } else {
+            points = trackPoints
+                    .findByTenantIdAndVehicleIdAndReportedAtBetweenOrderByReportedAtAscIdAsc(
+                            tenantId,
+                            vehicleId,
+                            from,
+                            to,
+                            PageRequest.of(0, maxPoints)
+                    );
         }
 
         BigDecimal distanceKm = BigDecimal.valueOf(totalDistanceMeters(points) / 1000d)
@@ -67,6 +83,9 @@ public class TrackService {
                 to,
                 distanceKm,
                 points.size(),
+                downsampled,
+                samplingStride,
+                rawPointCount,
                 points.stream().map(TrackPointView::from).toList()
         );
     }
@@ -81,9 +100,16 @@ public class TrackService {
         if (Duration.between(from, to).compareTo(maxRange) > 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "单次轨迹查询最长为 " + maxRange.toHours() + " 小时"
+                    "单次轨迹查询最长为 " + describe(maxRange)
             );
         }
+    }
+
+    private String describe(Duration duration) {
+        if (duration.toDays() > 0 && duration.minusDays(duration.toDays()).isZero()) {
+            return duration.toDays() + " 天";
+        }
+        return duration.toHours() + " 小时";
     }
 
     private double totalDistanceMeters(List<TrackPoint> points) {

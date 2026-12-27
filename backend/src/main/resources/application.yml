@@ -55,9 +55,9 @@ app:
     min-longitude: 121.880
     max-longitude: 121.888
   track:
-    max-query-range: ${TRACK_MAX_QUERY_RANGE:PT24H}
+    max-query-range: ${TRACK_MAX_QUERY_RANGE:P30D}
     max-points: ${TRACK_MAX_POINTS:5000}
-    retention: ${TRACK_RETENTION:P7D}
+    retention: ${TRACK_RETENTION:P35D}
     cleanup-interval-ms: ${TRACK_CLEANUP_INTERVAL_MS:3600000}
     cleanup-initial-delay-ms: ${TRACK_CLEANUP_INITIAL_DELAY_MS:300000}
   stream:

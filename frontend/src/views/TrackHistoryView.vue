@@ -86,10 +86,14 @@ function formatDuration(milliseconds: number) {
   return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':')
 }
 
-function resetRange() {
+function applyQuickRange(minutes: number) {
   const end = new Date()
-  fromLocal.value = toLocalInput(new Date(end.getTime() - defaultTrackWindowMinutes * 60 * 1000))
+  fromLocal.value = toLocalInput(new Date(end.getTime() - minutes * 60 * 1000))
   toLocal.value = toLocalInput(end)
+}
+
+function resetRange() {
+  applyQuickRange(defaultTrackWindowMinutes)
 }
 
 async function queryTrack() {
@@ -178,10 +182,10 @@ onUnmounted(pausePlayback)
       <div>
         <div class="eyebrow">HISTORICAL TRACE / PLAYBACK</div>
         <h1>车辆历史轨迹</h1>
-        <p v-if="isDemoMode">演示模式：车辆沿真实道路预设路线模拟行驶，仅展示最近 10 分钟轨迹。</p>
-        <p v-else>按终端上报时间查询位置、方向与速度，沿实际时间轴重放车辆行程。</p>
+        <p v-if="isDemoMode">演示模式：车辆沿真实道路预设路线模拟行驶，仅展示最近 10 分钟轨迹；完整后端支持最长 30 天查询（自动降采样）。</p>
+        <p v-else>按终端上报时间查询位置、方向与速度，沿实际时间轴重放车辆行程；长区间会自动降采样。</p>
       </div>
-      <span class="panel-meta">{{ isDemoMode ? 'DEMO ROUTES · LAST 10 MIN' : 'MAX 24H · 5000 POINTS' }}</span>
+      <span class="panel-meta">{{ isDemoMode ? 'DEMO ROUTES · LAST 10 MIN' : 'MAX 30D · 5000 POINTS' }}</span>
     </section>
 
     <section class="panel track-query-panel">
@@ -205,6 +209,14 @@ onUnmounted(pausePlayback)
         <button class="ghost-button" type="button" @click="resetRange">
           {{ isDemoMode ? '最近 10 分钟' : '最近 2 小时' }}
         </button>
+        <button
+          v-if="!isDemoMode"
+          class="ghost-button"
+          type="button"
+          @click="applyQuickRange(30 * 24 * 60)"
+        >
+          最近 30 天
+        </button>
         <button class="primary-button" type="button" :disabled="loading" @click="queryTrack">
           {{ loading ? '轨迹查询中' : '查询轨迹' }}
         </button>
@@ -217,6 +229,10 @@ onUnmounted(pausePlayback)
       <div><span>轨迹点</span><strong>{{ track.pointCount }}</strong></div>
       <div><span>行驶里程</span><strong>{{ track.distanceKm.toFixed(3) }} <small>km</small></strong></div>
       <div><span>时间范围</span><strong>{{ formatDateTime(actualFrom) }} — {{ formatDateTime(actualTo) }}</strong></div>
+    </div>
+
+    <div v-if="track?.downsampled" class="track-sampling-note">
+      时间范围较长，已自动降采样：原始 {{ track.rawPointCount }} 个点，当前返回 {{ track.pointCount }} 个点（每 {{ track.samplingStride }} 个点保留 1 个），里程按采样点估算。
     </div>
 
     <section class="track-workspace">
