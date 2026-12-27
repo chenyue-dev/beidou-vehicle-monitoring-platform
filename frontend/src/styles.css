@@ -770,7 +770,6 @@ a {
 .legend-dot.offline { background: #4f6369; }
 
 .vehicle-marker {
-  position: relative;
   width: 23px;
   height: 23px;
   display: grid;
@@ -781,7 +780,6 @@ a {
   background: rgba(4, 23, 30, 0.9);
   color: var(--cyan);
   box-shadow: 0 0 10px rgba(57, 215, 193, 0.35);
-  transition: transform 400ms ease;
 }
 
 .vehicle-marker.risk-high {
@@ -2087,7 +2085,6 @@ a {
 }
 
 .track-playback-marker {
-  position: relative;
   width: 34px;
   height: 34px;
   display: grid;

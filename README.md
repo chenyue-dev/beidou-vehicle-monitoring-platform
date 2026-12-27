@@ -16,6 +16,8 @@
 
 ![车辆运行指挥中心](docs/dashboard-preview.png)
 
+![真实道路历史轨迹](docs/track-preview.png)
+
 ![808 报文诊断实验室](docs/protocol-preview.png)
 
 ## 核心亮点

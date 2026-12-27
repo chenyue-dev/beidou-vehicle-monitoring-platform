@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { Vehicle } from '../types'
 import { createRasterStyle, getBasemap } from '../mapBasemap'
+import { demoRouteBounds } from '../demo/routes'
 
 const props = defineProps<{
   vehicles: Vehicle[]
@@ -48,6 +49,23 @@ function makeMarker(vehicle: Vehicle) {
     .addTo(map!)
 }
 
+function applyMarkerState(element: HTMLElement, vehicle: Vehicle) {
+  element.classList.remove(
+    'status-online',
+    'status-idle',
+    'status-offline',
+    'status-maintenance',
+    'risk-normal',
+    'risk-watch',
+    'risk-high',
+  )
+  element.classList.add(
+    `status-${vehicle.status.toLowerCase()}`,
+    `risk-${vehicle.riskLevel.toLowerCase()}`,
+  )
+  element.title = `${vehicle.plateNo} · ${vehicle.vehicleName}`
+}
+
 function syncMarkers() {
   if (!map) return
   const visibleIds = new Set(props.vehicles.map((vehicle) => vehicle.id))
@@ -61,8 +79,7 @@ function syncMarkers() {
     const existing = markers.get(vehicle.id)
     if (existing) {
       existing.setLngLat([vehicle.longitude, vehicle.latitude])
-      existing.getElement().className =
-        `vehicle-marker status-${vehicle.status.toLowerCase()} risk-${vehicle.riskLevel.toLowerCase()}`
+      applyMarkerState(existing.getElement(), vehicle)
     } else {
       markers.set(vehicle.id, makeMarker(vehicle))
     }
@@ -112,6 +129,14 @@ onMounted(async () => {
   const markBasemapReady = () => {
     basemapLoading.value = false
     addOperatingZone(localMap)
+    const bounds = demoRouteBounds()
+    localMap.fitBounds(
+      [
+        [bounds.minLongitude, bounds.minLatitude],
+        [bounds.maxLongitude, bounds.maxLatitude],
+      ],
+      { padding: 36, maxZoom: 12.8, duration: 0 },
+    )
   }
   if (localMap.isStyleLoaded()) markBasemapReady()
   else localMap.once('load', markBasemapReady)

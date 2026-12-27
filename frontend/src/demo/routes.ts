@@ -162,3 +162,19 @@ export function distanceToRouteMeters(route: DemoRoute, latitude: number, longit
   }
   return best
 }
+
+export function demoRouteBounds() {
+  let minLatitude = Infinity
+  let maxLatitude = -Infinity
+  let minLongitude = Infinity
+  let maxLongitude = -Infinity
+  for (const route of data.routes) {
+    for (const [longitude, latitude] of route.coordinates) {
+      minLatitude = Math.min(minLatitude, latitude)
+      maxLatitude = Math.max(maxLatitude, latitude)
+      minLongitude = Math.min(minLongitude, longitude)
+      maxLongitude = Math.max(maxLongitude, longitude)
+    }
+  }
+  return { minLatitude, maxLatitude, minLongitude, maxLongitude }
+}
