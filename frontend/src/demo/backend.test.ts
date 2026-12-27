@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DemoBackend } from './backend'
+import { distanceToRouteMeters, getDemoRoute, getVehicleAssignment } from './routes'
 
 describe('DemoBackend', () => {
   it('authenticates the demo tenant account', async () => {
@@ -73,14 +74,43 @@ describe('DemoBackend', () => {
     expect(track.vehicle.id).toBe('veh-001')
     expect(track.pointCount).toBe(track.points.length)
     expect(track.pointCount).toBeGreaterThan(0)
-    expect(track.pointCount).toBeLessThanOrEqual(120)
+    expect(track.pointCount).toBeLessThanOrEqual(121)
     expect(track.distanceKm).toBeGreaterThan(0)
+    const timestamps = track.points.map((point) => new Date(point.reportedAt).getTime())
+    expect(Math.max(...timestamps) - Math.min(...timestamps)).toBeLessThanOrEqual(10 * 60 * 1000)
     for (const point of track.points) {
       const reportedAt = new Date(point.reportedAt).getTime()
       expect(reportedAt).toBeGreaterThanOrEqual(from.getTime())
       expect(reportedAt).toBeLessThanOrEqual(to.getTime() + 1000)
       expect(point.directionDegrees).toBeGreaterThanOrEqual(0)
       expect(point.directionDegrees).toBeLessThan(360)
+    }
+  })
+
+  it('keeps every historical track point on the configured real-road route', async () => {
+    const backend = new DemoBackend()
+    const to = new Date()
+    const from = new Date(to.getTime() - 10 * 60 * 1000)
+
+    const track = await backend.track('veh-003', from.toISOString(), to.toISOString())
+
+    const route = getDemoRoute(getVehicleAssignment('veh-003')!.routeId)!
+    expect(track.points.length).toBeGreaterThan(0)
+    for (const point of track.points) {
+      expect(distanceToRouteMeters(route, point.latitude, point.longitude)).toBeLessThan(3)
+    }
+  })
+
+  it('moves online vehicles along their route instead of randomly jittering', async () => {
+    const backend = new DemoBackend()
+    await backend.tick()
+    const vehicles = await backend.listVehicles()
+
+    for (const vehicle of vehicles.filter((item) => item.status === 'ONLINE')) {
+      const assignment = getVehicleAssignment(vehicle.id)
+      const route = assignment ? getDemoRoute(assignment.routeId) : null
+      expect(route).not.toBeNull()
+      expect(distanceToRouteMeters(route!, vehicle.latitude, vehicle.longitude)).toBeLessThan(3)
     }
   })
 

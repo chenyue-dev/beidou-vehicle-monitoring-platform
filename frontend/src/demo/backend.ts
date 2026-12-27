@@ -8,12 +8,18 @@ import type {
   Vehicle,
 } from '../types'
 import { decodeJt808Hex, sampleJt808Hex } from './jt808'
+import {
+  getVehicleAssignment,
+  vehicleRoutePosition,
+} from './routes'
 import { createSeedAlarms, createSeedVehicles } from './seed'
 
 const TENANT_ID = 'demo-park'
 const HOUR_MS = 60 * 60 * 1000
 const SHANGHAI_OFFSET_MS = 8 * HOUR_MS
-const TRACK_WINDOW_MS = 6 * 60 * 1000
+const DEMO_TRACK_WINDOW_MS = 10 * 60 * 1000
+const DEMO_TRACK_STEP_MS = 5000
+const MAX_DEMO_TRACK_POINTS = 121
 const VEHICLE_ORDER = [
   'SWEEPER',
   'FIRE_TRUCK',
@@ -38,15 +44,6 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-function hash(value: string): number {
-  let result = 2166136261
-  for (let index = 0; index < value.length; index += 1) {
-    result ^= value.charCodeAt(index)
-    result = Math.imul(result, 16777619)
-  }
-  return result >>> 0
-}
-
 function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const radius = 6371
   const deltaLat = ((lat2 - lat1) * Math.PI) / 180
@@ -57,17 +54,6 @@ function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): num
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(deltaLng / 2) ** 2
   return radius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function bearing(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const startLat = (lat1 * Math.PI) / 180
-  const endLat = (lat2 * Math.PI) / 180
-  const deltaLng = ((lng2 - lng1) * Math.PI) / 180
-  const y = Math.sin(deltaLng) * Math.cos(endLat)
-  const x =
-    Math.cos(startLat) * Math.sin(endLat) -
-    Math.sin(startLat) * Math.cos(endLat) * Math.cos(deltaLng)
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360
 }
 
 class DemoFleetStream implements FleetStream {
@@ -110,14 +96,29 @@ class DemoFleetStream implements FleetStream {
 export class DemoBackend {
   private readonly fleet: Vehicle[]
   private readonly alarmList: Alarm[]
+  private readonly referenceMs: number
   private readonly streams = new Set<DemoFleetStream>()
   private tickTimer: number | null = null
   private heartbeatTimer: number | null = null
 
   constructor() {
     const now = new Date()
+    this.referenceMs = now.getTime()
     this.fleet = createSeedVehicles(now)
     this.alarmList = createSeedAlarms(this.fleet, now)
+    this.initializeRoutePositions()
+  }
+
+  private initializeRoutePositions(): void {
+    for (const vehicle of this.fleet) {
+      const position = vehicleRoutePosition(vehicle.id, this.referenceMs, this.referenceMs)
+      if (!position) continue
+      vehicle.latitude = round(position.latitude, 7)
+      vehicle.longitude = round(position.longitude, 7)
+      const assignment = getVehicleAssignment(vehicle.id)
+      vehicle.speedKph =
+        vehicle.status === 'ONLINE' && assignment?.speedKph ? assignment.speedKph : 0
+    }
   }
 
   async login(tenantId: string, username: string, password: string): Promise<Session> {
@@ -214,7 +215,7 @@ export class DemoBackend {
     }
 
     const effectiveTo = Math.min(toMs, Date.now())
-    const startMs = Math.max(fromMs, effectiveTo - TRACK_WINDOW_MS)
+    const startMs = Math.max(fromMs, effectiveTo - DEMO_TRACK_WINDOW_MS)
     if (effectiveTo <= startMs) {
       return {
         vehicle: clone(vehicle),
@@ -226,49 +227,29 @@ export class DemoBackend {
       }
     }
 
-    const count = clamp(Math.floor((effectiveTo - startMs) / 5000) + 1, 2, 120)
-    const seed = hash(vehicle.id)
-    const phase = ((seed % 360) * Math.PI) / 180
-    const latAmplitude = 0.0018 + ((seed >> 3) % 5) * 0.0002
-    const lngAmplitude = 0.0028 + ((seed >> 5) % 5) * 0.0003
+    const count = clamp(
+      Math.floor((effectiveTo - startMs) / DEMO_TRACK_STEP_MS) + 1,
+      2,
+      MAX_DEMO_TRACK_POINTS,
+    )
+    const assignment = getVehicleAssignment(vehicle.id)
     const points: TrackPoint[] = []
-    const step = (effectiveTo - startMs) / (count - 1)
+    const speedKph = round(assignment?.speedKph ?? 0, 1)
 
     for (let index = 0; index < count; index += 1) {
-      const progress = index / (count - 1)
-      const angle = phase + progress * Math.PI * 1.6
-      const latitude = clamp(
-        vehicle.latitude + Math.sin(angle) * latAmplitude,
-        30.879,
-        30.935,
-      )
-      const longitude = clamp(
-        vehicle.longitude + Math.cos(angle) * lngAmplitude,
-        121.866,
-        121.938,
-      )
-      const speed = round(
-        clamp(20 + 9 * Math.sin(angle * 2.1) + 7 * Math.sin(angle * 5.3), 6, 58),
-        1,
-      )
+      const timeMs = Math.round(startMs + ((effectiveTo - startMs) * index) / (count - 1))
+      const position = vehicleRoutePosition(vehicle.id, timeMs, this.referenceMs)
+      if (!position) {
+        throw new Error('车辆未配置演示路线')
+      }
       points.push({
         id: `${vehicle.id}-pt-${index}`,
-        latitude: round(latitude, 7),
-        longitude: round(longitude, 7),
-        speedKph: speed,
-        directionDegrees: 0,
-        reportedAt: new Date(startMs + index * step).toISOString(),
+        latitude: round(position.latitude, 7),
+        longitude: round(position.longitude, 7),
+        speedKph,
+        directionDegrees: round(position.directionDegrees, 1) % 360,
+        reportedAt: new Date(timeMs).toISOString(),
       })
-    }
-
-    for (let index = 0; index < points.length; index += 1) {
-      const previous = points[Math.max(0, index - 1)]
-      const next = points[Math.min(points.length - 1, index + 1)]
-      points[index].directionDegrees =
-        round(
-          bearing(previous.latitude, previous.longitude, next.latitude, next.longitude),
-          1,
-        ) % 360
     }
 
     let totalKm = 0
@@ -283,8 +264,8 @@ export class DemoBackend {
 
     return {
       vehicle: clone(vehicle),
-      from,
-      to,
+      from: points[0]?.reportedAt ?? from,
+      to: points[points.length - 1]?.reportedAt ?? to,
       distanceKm: round(totalKm, 3),
       pointCount: points.length,
       points,
@@ -331,18 +312,15 @@ export class DemoBackend {
   private advanceVehicles(): void {
     const changed: Vehicle[] = []
     const created: Alarm[] = []
+    const nowMs = Date.now()
     for (const vehicle of this.fleet) {
       if (vehicle.status !== 'ONLINE') continue
-      vehicle.latitude = round(
-        clamp(vehicle.latitude + (Math.random() - 0.5) * 0.0007, 30.879, 30.935),
-        7,
-      )
-      vehicle.longitude = round(
-        clamp(vehicle.longitude + (Math.random() - 0.5) * 0.0009, 121.866, 121.938),
-        7,
-      )
-      vehicle.speedKph = round(8 + Math.random() * 44, 2)
-      vehicle.lastSeenAt = new Date().toISOString()
+      const position = vehicleRoutePosition(vehicle.id, nowMs, this.referenceMs)
+      if (!position) continue
+      vehicle.latitude = round(position.latitude, 7)
+      vehicle.longitude = round(position.longitude, 7)
+      vehicle.speedKph = round(getVehicleAssignment(vehicle.id)?.speedKph ?? 0, 1)
+      vehicle.lastSeenAt = new Date(nowMs).toISOString()
       changed.push(vehicle)
       if (
         this.inGeofence(vehicle) &&

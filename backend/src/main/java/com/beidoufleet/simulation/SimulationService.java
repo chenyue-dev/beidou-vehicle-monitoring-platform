@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -36,8 +37,10 @@ public class SimulationService {
     private final GeofenceService geofenceService;
     private final ParkingRuleService parkingRuleService;
     private final FatigueRuleService fatigueRuleService;
+    private final DemoRouteRegistry routeRegistry;
     private final String tenantId;
     private final boolean enabled;
+    private final Instant simulationStart = Instant.now();
 
     public SimulationService(
             VehicleRepository vehicles,
@@ -47,6 +50,7 @@ public class SimulationService {
             GeofenceService geofenceService,
             ParkingRuleService parkingRuleService,
             FatigueRuleService fatigueRuleService,
+            DemoRouteRegistry routeRegistry,
             @Value("${app.demo.tenant-id}") String tenantId,
             @Value("${app.demo.simulation-enabled}") boolean enabled
     ) {
@@ -57,6 +61,7 @@ public class SimulationService {
         this.geofenceService = geofenceService;
         this.parkingRuleService = parkingRuleService;
         this.fatigueRuleService = fatigueRuleService;
+        this.routeRegistry = routeRegistry;
         this.tenantId = tenantId;
         this.enabled = enabled;
     }
@@ -67,18 +72,21 @@ public class SimulationService {
         if (!enabled) {
             return;
         }
+        Instant now = Instant.now();
+        double elapsedSeconds = Duration.between(simulationStart, now).toMillis() / 1000d;
         List<Vehicle> fleet = vehicles.findAllByTenantIdAndStatus(tenantId, VehicleStatus.ONLINE);
         for (Vehicle vehicle : fleet) {
+            DemoRouteRegistry.Assignment assignment = routeRegistry.assignmentFor(vehicle.getId()).orElse(null);
+            if (assignment == null) {
+                continue;
+            }
+            DemoRouteRegistry.RoutePosition position = routeRegistry.positionFor(vehicle.getId(), elapsedSeconds);
             ThreadLocalRandom random = ThreadLocalRandom.current();
-            double latDelta = random.nextDouble(-0.00035, 0.00035);
-            double lngDelta = random.nextDouble(-0.00045, 0.00045);
-            BigDecimal previousLatitude = vehicle.getLatitude();
-            BigDecimal previousLongitude = vehicle.getLongitude();
-            BigDecimal speed = BigDecimal.valueOf(random.nextDouble(8, 52)).setScale(2, RoundingMode.HALF_UP);
-            Instant reportedAt = Instant.now();
+            BigDecimal speed = BigDecimal.valueOf(assignment.speedKph()).setScale(2, RoundingMode.HALF_UP);
+            Instant reportedAt = now;
             vehicle.moveTo(
-                    vehicle.getLatitude().add(BigDecimal.valueOf(latDelta)).setScale(7, RoundingMode.HALF_UP),
-                    vehicle.getLongitude().add(BigDecimal.valueOf(lngDelta)).setScale(7, RoundingMode.HALF_UP),
+                    BigDecimal.valueOf(position.latitude()).setScale(7, RoundingMode.HALF_UP),
+                    BigDecimal.valueOf(position.longitude()).setScale(7, RoundingMode.HALF_UP),
                     speed,
                     reportedAt
             );
@@ -86,12 +94,7 @@ public class SimulationService {
             trackPoints.record(
                     saved,
                     reportedAt,
-                    BigDecimal.valueOf(bearing(
-                            previousLatitude.doubleValue(),
-                            previousLongitude.doubleValue(),
-                            saved.getLatitude().doubleValue(),
-                            saved.getLongitude().doubleValue()
-                    )).setScale(2, RoundingMode.HALF_UP)
+                    BigDecimal.valueOf(position.directionDegrees()).setScale(2, RoundingMode.HALF_UP)
             );
             geofenceService.evaluate(saved, reportedAt);
             parkingRuleService.evaluate(saved, reportedAt);
@@ -129,13 +132,4 @@ public class SimulationService {
         events.publishAlarm(tenantId, saved, vehicle);
     }
 
-    private double bearing(double lat1, double lng1, double lat2, double lng2) {
-        double startLat = Math.toRadians(lat1);
-        double endLat = Math.toRadians(lat2);
-        double deltaLng = Math.toRadians(lng2 - lng1);
-        double y = Math.sin(deltaLng) * Math.cos(endLat);
-        double x = Math.cos(startLat) * Math.sin(endLat)
-                - Math.sin(startLat) * Math.cos(endLat) * Math.cos(deltaLng);
-        return (Math.toDegrees(Math.atan2(y, x)) + 360d) % 360d;
-    }
 }

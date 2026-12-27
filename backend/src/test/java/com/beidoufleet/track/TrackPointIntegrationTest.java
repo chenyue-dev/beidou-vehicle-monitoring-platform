@@ -9,7 +9,10 @@ import com.beidoufleet.gateway.PositionIngestService;
 import com.beidoufleet.protocol.Jt808Frame;
 import com.beidoufleet.protocol.Jt808LocationReport;
 import com.beidoufleet.simulation.SimulationService;
+import com.beidoufleet.simulation.DemoRouteRegistry;
 import com.beidoufleet.stream.FleetEventService;
+import com.beidoufleet.fleet.Vehicle;
+import com.beidoufleet.fleet.VehicleStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -63,6 +66,9 @@ class TrackPointIntegrationTest {
     @Autowired
     private FatigueRuleService fatigueRuleService;
 
+    @Autowired
+    private DemoRouteRegistry routeRegistry;
+
     @Test
     void jt808PositionIsStoredWithTerminalTimeAndDirection() {
         Instant reportedAt = Instant.now().minus(2, ChronoUnit.SECONDS);
@@ -107,6 +113,7 @@ class TrackPointIntegrationTest {
                 geofenceService,
                 parkingRuleService,
                 fatigueRuleService,
+                routeRegistry,
                 "demo-park",
                 true
         );
@@ -114,6 +121,13 @@ class TrackPointIntegrationTest {
         simulation.tick();
 
         assertThat(trackPoints.count()).isGreaterThan(before);
+        for (Vehicle vehicle : vehicles.findAllByTenantIdAndStatus("demo-park", VehicleStatus.ONLINE)) {
+            assertThat(routeRegistry.distanceToRouteMeters(
+                    vehicle.getId(),
+                    vehicle.getLatitude().doubleValue(),
+                    vehicle.getLongitude().doubleValue()
+            )).isLessThan(5d);
+        }
     }
 
     @Test

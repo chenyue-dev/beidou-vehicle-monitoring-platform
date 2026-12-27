@@ -3,12 +3,14 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
 import TrackPlaybackMap from '../components/TrackPlaybackMap.vue'
+import { isDemoMode } from '../config'
 import { useFleetStore } from '../stores/fleet'
 import type { TrackResponse } from '../types'
 
 const fleet = useFleetStore()
 const selectedVehicleId = ref('')
-const fromLocal = ref(toLocalInput(new Date(Date.now() - 2 * 60 * 60 * 1000)))
+const defaultTrackWindowMinutes = isDemoMode ? 10 : 2 * 60
+const fromLocal = ref(toLocalInput(new Date(Date.now() - defaultTrackWindowMinutes * 60 * 1000)))
 const toLocal = ref(toLocalInput(new Date()))
 const loading = ref(false)
 const error = ref('')
@@ -22,6 +24,10 @@ let animationFrame = 0
 let lastFrameAt = 0
 
 const points = computed(() => track.value?.points ?? [])
+const actualFrom = computed(() => points.value[0]?.reportedAt ?? track.value?.from ?? '')
+const actualTo = computed(
+  () => points.value[points.value.length - 1]?.reportedAt ?? track.value?.to ?? '',
+)
 const timelineMs = computed(() => {
   if (points.value.length < 2) return 0
   return (
@@ -82,7 +88,7 @@ function formatDuration(milliseconds: number) {
 
 function resetRange() {
   const end = new Date()
-  fromLocal.value = toLocalInput(new Date(end.getTime() - 2 * 60 * 60 * 1000))
+  fromLocal.value = toLocalInput(new Date(end.getTime() - defaultTrackWindowMinutes * 60 * 1000))
   toLocal.value = toLocalInput(end)
 }
 
@@ -172,9 +178,10 @@ onUnmounted(pausePlayback)
       <div>
         <div class="eyebrow">HISTORICAL TRACE / PLAYBACK</div>
         <h1>车辆历史轨迹</h1>
-        <p>按终端上报时间查询位置、方向与速度，沿实际时间轴重放车辆行程。</p>
+        <p v-if="isDemoMode">演示模式：车辆沿真实道路预设路线模拟行驶，仅展示最近 10 分钟轨迹。</p>
+        <p v-else>按终端上报时间查询位置、方向与速度，沿实际时间轴重放车辆行程。</p>
       </div>
-      <span class="panel-meta">MAX 24H · 5000 POINTS</span>
+      <span class="panel-meta">{{ isDemoMode ? 'DEMO ROUTES · LAST 10 MIN' : 'MAX 24H · 5000 POINTS' }}</span>
     </section>
 
     <section class="panel track-query-panel">
@@ -195,7 +202,9 @@ onUnmounted(pausePlayback)
           <span>结束时间</span>
           <input v-model="toLocal" type="datetime-local" />
         </label>
-        <button class="ghost-button" type="button" @click="resetRange">最近 2 小时</button>
+        <button class="ghost-button" type="button" @click="resetRange">
+          {{ isDemoMode ? '最近 10 分钟' : '最近 2 小时' }}
+        </button>
         <button class="primary-button" type="button" :disabled="loading" @click="queryTrack">
           {{ loading ? '轨迹查询中' : '查询轨迹' }}
         </button>
@@ -207,7 +216,7 @@ onUnmounted(pausePlayback)
       <div><span>车辆</span><strong>{{ track.vehicle.plateNo }}</strong></div>
       <div><span>轨迹点</span><strong>{{ track.pointCount }}</strong></div>
       <div><span>行驶里程</span><strong>{{ track.distanceKm.toFixed(3) }} <small>km</small></strong></div>
-      <div><span>时间范围</span><strong>{{ formatDateTime(track.from) }} — {{ formatDateTime(track.to) }}</strong></div>
+      <div><span>时间范围</span><strong>{{ formatDateTime(actualFrom) }} — {{ formatDateTime(actualTo) }}</strong></div>
     </div>
 
     <section class="track-workspace">
