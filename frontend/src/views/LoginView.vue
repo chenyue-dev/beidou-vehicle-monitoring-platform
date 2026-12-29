@@ -38,15 +38,15 @@ async function submit() {
     <div class="login-glow"></div>
     <section class="login-story">
       <div class="story-kicker"><span></span>BEIDOU / FLEET INTELLIGENCE</div>
-      <h1>城市车辆，<br /><em>一图统管。</em></h1>
+      <h1>车队风险，<br /><em>一图看清。</em></h1>
       <p>
-        融合北斗时空数据、JT/T 808 协议接入与园区作业闭环，
-        让每一辆特种车辆都可见、可控、可追溯。
+        面向园区和中小运输企业，把北斗终端数据、平台规则与人工处置
+        连成可追溯的安全工作闭环。
       </p>
         <div class="story-stats">
           <div><strong>808</strong><span>协议接入</span></div>
-          <div><strong>TCP</strong><span>终端接入</span></div>
-          <div><strong>100%</strong><span>处置留痕</span></div>
+          <div><strong>RBAC</strong><span>角色权限</span></div>
+          <div><strong>AUDIT</strong><span>操作留痕</span></div>
         </div>
     </section>
 
@@ -92,7 +92,7 @@ async function submit() {
         </form>
         <div class="demo-hint">
           <span>DEMO</span>
-          账号 <b>admin</b> · 密码 <b>demo123</b>
+          管理员 <b>admin</b> · 安全员 <b>safety</b> · 密码 <b>demo123</b>
         </div>
       </div>
       <div class="login-footer">

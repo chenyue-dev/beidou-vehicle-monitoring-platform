@@ -40,9 +40,22 @@ test.describe('GitHub Pages static demo', () => {
 
     await page.goto('alarms')
     await expect(page.locator('.alarm-summary-grid')).toBeVisible()
+    await expect(page.locator('.alarm-table-panel')).toContainText('DEMO MEMORY · NO SERVER AUDIT')
+    await expect(page.locator('.alarm-table-panel')).toContainText('平台规则')
     const openBefore = await page.locator('.summary-strip.critical strong').innerText()
     await page.getByRole('button', { name: '完成处置' }).first().click()
+    const promptBox = page.locator('.el-message-box')
+    await expect(promptBox).toBeVisible()
+    await promptBox.locator('textarea').fill('已电话联系司机，现场整改完成')
+    await promptBox.getByRole('button', { name: '完成处置' }).click()
     await expect(page.locator('.summary-strip.critical strong')).not.toHaveText(openBefore)
+    await expect(page.locator('.audit-panel')).toContainText('已电话联系司机，现场整改完成')
+
+    await page.goto('settings')
+    await expect(page.getByRole('heading', { name: '报警阈值配置' })).toBeVisible()
+    await page.locator('input[type="number"]').first().fill('18')
+    await page.getByRole('button', { name: '保存并生效' }).click()
+    await expect(page.locator('.settings-footer')).toContainText('修改人：admin')
 
     await page.goto('protocol')
     await expect(page.locator('.protocol-message-head')).toContainText('0x0200')

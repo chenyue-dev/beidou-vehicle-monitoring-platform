@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,7 +39,10 @@ public class AlarmService {
     @Transactional(readOnly = true)
     public List<AlarmView> latest() {
         String tenantId = currentUser.tenantId();
-        List<AlarmEvent> events = alarms.findTop50ByTenantIdOrderByOccurredAtDesc(tenantId);
+        List<AlarmEvent> events = alarms.findTop200ByTenantIdOrderByOccurredAtDesc(tenantId).stream()
+                .sorted(alarmPriority())
+                .limit(100)
+                .toList();
         Map<String, Vehicle> vehicleIndex = vehicles.findAllByTenantIdOrderByPlateNo(tenantId).stream()
                 .collect(Collectors.toMap(Vehicle::getId, Function.identity()));
         return events.stream()
@@ -48,24 +52,34 @@ public class AlarmService {
 
     @Transactional
     public AlarmView acknowledge(String id) {
-        return changeStatus(id, false);
+        return changeStatus(id, false, null);
+    }
+
+    @Transactional
+    public AlarmView acknowledge(String id, String note) {
+        return changeStatus(id, false, note);
     }
 
     @Transactional
     public AlarmView resolve(String id) {
-        return changeStatus(id, true);
+        return changeStatus(id, true, null);
     }
 
-    private AlarmView changeStatus(String id, boolean resolve) {
+    @Transactional
+    public AlarmView resolve(String id, String note) {
+        return changeStatus(id, true, note);
+    }
+
+    private AlarmView changeStatus(String id, boolean resolve, String note) {
         String tenantId = currentUser.tenantId();
         AlarmEvent alarm = alarms.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "报警不存在"));
         String actor = currentUser.username();
         Instant now = Instant.now();
         if (resolve) {
-            alarm.resolve(actor, now);
+            alarm.resolve(actor, now, note);
         } else {
-            alarm.acknowledge(actor, now);
+            alarm.acknowledge(actor, now, note);
         }
         AlarmEvent saved = alarms.save(alarm);
         Vehicle vehicle = vehicles.findByIdAndTenantId(saved.getVehicleId(), tenantId).orElse(null);
@@ -76,7 +90,8 @@ public class AlarmService {
                 resolve ? "ALARM_RESOLVE" : "ALARM_ACKNOWLEDGE",
                 "ALARM",
                 saved.getId(),
-                "报警状态变更为 " + saved.getStatus(),
+                "报警状态变更为 " + saved.getStatus()
+                        + (saved.getHandlingNote() == null ? "" : "；备注：" + saved.getHandlingNote()),
                 now
         ));
         return toView(saved, vehicle);
@@ -94,7 +109,17 @@ public class AlarmService {
                 alarm.getSummary(),
                 alarm.getOccurredAt(),
                 alarm.getAssignee(),
-                alarm.getHandledAt()
+                alarm.getHandledAt(),
+                alarm.getSource(),
+                alarm.getHandlingNote()
         );
+    }
+
+    private Comparator<AlarmEvent> alarmPriority() {
+        return Comparator
+                .comparing((AlarmEvent alarm) -> alarm.getStatus() == AlarmStatus.RESOLVED)
+                .thenComparingInt(alarm -> alarm.getLevel().ordinal())
+                .thenComparingInt(alarm -> alarm.getStatus() == AlarmStatus.OPEN ? 0 : 1)
+                .thenComparing(AlarmEvent::getOccurredAt, Comparator.reverseOrder());
     }
 }

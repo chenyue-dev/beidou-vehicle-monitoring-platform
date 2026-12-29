@@ -22,7 +22,7 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/vehicles
 Authorization: Bearer {{token}}
 
-### 历史轨迹（ISO-8601，区间不超过 24 小时，最多 5000 点）
+### 历史轨迹（ISO-8601，区间最长 30 天，最多 5000 点，长区间自动降采样）
 GET {{baseUrl}}/api/vehicles/veh-001/track?from=2026-11-02T01:00:00Z&to=2026-11-02T12:00:00Z
 Authorization: Bearer {{token}}
 
@@ -34,6 +34,52 @@ Accept: text/event-stream
 ### 告警队列
 GET {{baseUrl}}/api/alarms
 Authorization: Bearer {{token}}
+
+### 确认报警并填写处理备注
+POST {{baseUrl}}/api/alarms/alm-001/acknowledge
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "note": "已电话联系司机核实"
+}
+
+### 完成处置并填写处理备注
+POST {{baseUrl}}/api/alarms/alm-001/resolve
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "note": "司机已整改，现场确认完成"
+}
+
+### 最近 100 条操作审计
+GET {{baseUrl}}/api/audit-logs
+Authorization: Bearer {{token}}
+
+### 读取当前租户报警阈值
+GET {{baseUrl}}/api/alarm-settings
+Authorization: Bearer {{token}}
+
+### 修改当前租户报警阈值（仅 FLEET_ADMIN）
+PUT {{baseUrl}}/api/alarm-settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "speedingThresholdKph": 40,
+  "offlineThresholdMinutes": 10,
+  "parkingSpeedThresholdKph": 1,
+  "parkingTimeoutMinutes": 10,
+  "fatigueSpeedThresholdKph": 5,
+  "fatigueDrivingLimitMinutes": 240,
+  "geofenceEnabled": true,
+  "geofenceName": "高空作业禁行区",
+  "geofenceMinLatitude": 30.895,
+  "geofenceMaxLatitude": 30.9,
+  "geofenceMinLongitude": 121.88,
+  "geofenceMaxLongitude": 121.888
+}
 
 ### 生成合法 808 0x0200 报文
 GET {{baseUrl}}/api/protocol/sample

@@ -147,6 +147,13 @@ const ALARM_SEEDS: AlarmSeed[] = [
 
 export function createSeedAlarms(vehicles: Vehicle[], now = new Date()): Alarm[] {
   const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]))
+  const handlingNotes: Record<string, string> = {
+    'alm-003': '已电话通知司机，安排下一服务区休息',
+    'alm-004': '已核实为非指定区域临时停靠，已通知驾驶员驶离',
+    'alm-006': '已核实为临时绕行，现场已引导返回路线',
+    'alm-007': '已提醒场站限速 12 km/h',
+    'alm-008': '已通知巡逻班组驶离',
+  }
   return ALARM_SEEDS.map((item) => {
     const vehicle = vehicleById.get(item.vehicleId)
     const occurredAt = new Date(now.getTime() - item.minutesAgo * 60 * 1000)
@@ -165,6 +172,8 @@ export function createSeedAlarms(vehicles: Vehicle[], now = new Date()): Alarm[]
         item.status === 'OPEN'
           ? null
           : new Date(occurredAt.getTime() + 8 * 60 * 1000).toISOString(),
+      source: 'PLATFORM_RULE',
+      handlingNote: handlingNotes[item.id] ?? null,
     }
   })
 }

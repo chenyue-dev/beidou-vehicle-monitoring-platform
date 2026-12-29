@@ -61,7 +61,7 @@ export const useFleetStore = defineStore('fleet', () => {
     if (existing) {
       alarms.value = alarms.value.map((item) => (item.id === alarm.id ? alarm : item))
     } else {
-      alarms.value = [alarm, ...alarms.value].slice(0, 50)
+      alarms.value = [alarm, ...alarms.value].slice(0, 100)
     }
     if (summary.value && !existing && alarm.status !== 'RESOLVED') {
       summary.value = {
@@ -83,14 +83,14 @@ export const useFleetStore = defineStore('fleet', () => {
     connectionStatus.value = 'connected'
   }
 
-  async function acknowledge(id: string) {
-    const updated = await api.acknowledgeAlarm(id)
+  async function acknowledge(id: string, note?: string) {
+    const updated = await api.acknowledgeAlarm(id, note)
     alarms.value = alarms.value.map((alarm) => (alarm.id === id ? updated : alarm))
     await refresh()
   }
 
-  async function resolve(id: string) {
-    const updated = await api.resolveAlarm(id)
+  async function resolve(id: string, note?: string) {
+    const updated = await api.resolveAlarm(id, note)
     alarms.value = alarms.value.map((alarm) => (alarm.id === id ? updated : alarm))
     await refresh()
   }

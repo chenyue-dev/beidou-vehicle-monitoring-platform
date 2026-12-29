@@ -19,6 +19,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, String> {
 
     List<Vehicle> findAllByStatusInAndLastSeenAtBefore(Collection<VehicleStatus> statuses, Instant cutoff);
 
+    List<Vehicle> findAllByStatusIn(Collection<VehicleStatus> statuses);
+
     long countByTenantId(String tenantId);
 
     long countByTenantIdAndStatus(String tenantId, VehicleStatus status);

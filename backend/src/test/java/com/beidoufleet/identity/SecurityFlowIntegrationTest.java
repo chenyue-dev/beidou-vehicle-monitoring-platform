@@ -2,10 +2,14 @@ package com.beidoufleet.identity;
 
 import com.beidoufleet.alarm.AlarmEvent;
 import com.beidoufleet.alarm.AlarmEventRepository;
+import com.beidoufleet.alarm.AlarmController;
 import com.beidoufleet.alarm.AlarmLevel;
+import com.beidoufleet.alarm.AlarmRuleSettingsController;
+import com.beidoufleet.alarm.AlarmRuleSettingsRequest;
 import com.beidoufleet.alarm.AlarmService;
 import com.beidoufleet.alarm.AlarmStatus;
 import com.beidoufleet.alarm.AlarmType;
+import com.beidoufleet.alarm.AlarmView;
 import com.beidoufleet.alarm.AuditLog;
 import com.beidoufleet.alarm.AuditLogRepository;
 import com.beidoufleet.fleet.RiskLevel;
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +55,12 @@ class SecurityFlowIntegrationTest {
 
     @Autowired
     private AlarmService alarmService;
+
+    @Autowired
+    private AlarmController alarmController;
+
+    @Autowired
+    private AlarmRuleSettingsController settingsController;
 
     @Autowired
     private AlarmEventRepository alarms;
@@ -77,6 +89,39 @@ class SecurityFlowIntegrationTest {
         assertThat(response.tokenType()).isEqualTo("Bearer");
         assertThat(response.tenantId()).isEqualTo("demo-park");
         assertThat(response.roles()).containsExactly("FLEET_ADMIN", "DISPATCHER");
+    }
+
+    @Test
+    void demoSafetyOfficerCanLoginWithExpectedRole() {
+        AuthController.LoginResponse response = authController.login(
+                new AuthController.LoginRequest("demo-park", "safety", "demo123")
+        );
+
+        assertThat(response.displayName()).isEqualTo("安全员");
+        assertThat(response.roles()).containsExactly("SAFETY_OFFICER");
+    }
+
+    @Test
+    void safetyOfficerCanHandleAlarmWithNoteButCannotChangeThresholds() {
+        authenticate("demo-park", "safety", "SAFETY_OFFICER");
+
+        AlarmView acknowledged = alarmController.acknowledge(
+                "alm-002",
+                new AlarmController.AlarmActionRequest("安全员已电话核实，车辆正在驶离")
+        );
+
+        assertThat(acknowledged.status()).isEqualTo(AlarmStatus.ACKNOWLEDGED);
+        assertThat(acknowledged.assignee()).isEqualTo("safety");
+        assertThat(acknowledged.handlingNote()).isEqualTo("安全员已电话核实，车辆正在驶离");
+        assertThat(auditLogs.findTop100ByTenantIdOrderByCreatedAtDesc("demo-park"))
+                .anySatisfy(log -> {
+                    assertThat(log.getAction()).isEqualTo("ALARM_ACKNOWLEDGE");
+                    assertThat(log.getActor()).isEqualTo("safety");
+                });
+        assertThatThrownBy(() -> settingsController.update(new AlarmRuleSettingsRequest(
+                40.0, 10, 1.0, 10, 5.0, 240, true, "高空作业禁行区",
+                30.895, 30.900, 121.880, 121.888
+        ))).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
@@ -201,7 +246,9 @@ class SecurityFlowIntegrationTest {
                 .build();
         JwtAuthenticationToken authentication = new JwtAuthenticationToken(
                 jwt,
-                List.of(new SimpleGrantedAuthority("ROLE_FLEET_ADMIN"))
+                Arrays.stream(roles)
+                        .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+                        .toList()
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
     }

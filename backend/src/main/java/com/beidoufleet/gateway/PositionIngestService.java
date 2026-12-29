@@ -8,6 +8,9 @@ import com.beidoufleet.alarm.AlarmType;
 import com.beidoufleet.alarm.GeofenceService;
 import com.beidoufleet.alarm.FatigueRuleService;
 import com.beidoufleet.alarm.ParkingRuleService;
+import com.beidoufleet.alarm.AlarmRuleSettings;
+import com.beidoufleet.alarm.AlarmRuleSettingsService;
+import com.beidoufleet.alarm.TerminalAlarmService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
@@ -38,6 +41,8 @@ public class PositionIngestService {
     private final GeofenceService geofenceService;
     private final ParkingRuleService parkingRuleService;
     private final FatigueRuleService fatigueRuleService;
+    private final AlarmRuleSettingsService ruleSettings;
+    private final TerminalAlarmService terminalAlarms;
     private final String tenantId;
 
     public PositionIngestService(
@@ -48,6 +53,8 @@ public class PositionIngestService {
             GeofenceService geofenceService,
             ParkingRuleService parkingRuleService,
             FatigueRuleService fatigueRuleService,
+            AlarmRuleSettingsService ruleSettings,
+            TerminalAlarmService terminalAlarms,
             @Value("${app.demo.tenant-id}") String tenantId
     ) {
         this.vehicles = vehicles;
@@ -57,6 +64,8 @@ public class PositionIngestService {
         this.geofenceService = geofenceService;
         this.parkingRuleService = parkingRuleService;
         this.fatigueRuleService = fatigueRuleService;
+        this.ruleSettings = ruleSettings;
+        this.terminalAlarms = terminalAlarms;
         this.tenantId = tenantId;
     }
 
@@ -78,11 +87,20 @@ public class PositionIngestService {
                 BigDecimal.valueOf(location.speedKph()).setScale(2, RoundingMode.HALF_UP),
                 reportedAt
         );
-        if (location.speedKph() > 40) {
-            vehicle.markRisk(RiskLevel.HIGH);
-            createOverspeedAlarmIfAbsent(vehicle, location.speedKph(), reportedAt);
+        AlarmRuleSettings settings = ruleSettings.current(tenantId);
+        if (location.speedKph() > settings.getSpeedingThresholdKph()) {
+            vehicle.raiseRisk(RiskLevel.HIGH);
         }
         Vehicle saved = vehicles.save(vehicle);
+        terminalAlarms.evaluate(saved, location, reportedAt);
+        if (location.speedKph() > settings.getSpeedingThresholdKph()) {
+            createOverspeedAlarmIfAbsent(
+                    saved,
+                    location.speedKph(),
+                    settings.getSpeedingThresholdKph(),
+                    reportedAt
+            );
+        }
         trackPoints.record(
                 saved,
                 saved.getLatitude(),
@@ -113,7 +131,12 @@ public class PositionIngestService {
         return vehicles.findByTenantIdAndTerminalId(tenantId, terminalId).isPresent();
     }
 
-    private void createOverspeedAlarmIfAbsent(Vehicle vehicle, double speed, Instant reportedAt) {
+    private void createOverspeedAlarmIfAbsent(
+            Vehicle vehicle,
+            double speed,
+            double thresholdKph,
+            Instant reportedAt
+    ) {
         if (alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
                 tenantId,
                 vehicle.getId(),
@@ -129,7 +152,7 @@ public class PositionIngestService {
                 AlarmType.SPEEDING,
                 AlarmLevel.HIGH,
                 AlarmStatus.OPEN,
-                "终端上报速度 " + speed + " km/h，超过监管阈值",
+                "终端上报速度 " + speed + " km/h，超过平台阈值 " + thresholdKph + " km/h",
                 reportedAt,
                 null,
                 null,

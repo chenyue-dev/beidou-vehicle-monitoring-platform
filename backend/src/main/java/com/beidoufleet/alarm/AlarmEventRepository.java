@@ -10,6 +10,8 @@ public interface AlarmEventRepository extends JpaRepository<AlarmEvent, String> 
 
     List<AlarmEvent> findTop50ByTenantIdOrderByOccurredAtDesc(String tenantId);
 
+    List<AlarmEvent> findTop200ByTenantIdOrderByOccurredAtDesc(String tenantId);
+
     Optional<AlarmEvent> findByIdAndTenantId(String id, String tenantId);
 
     long countByTenantIdAndStatusNot(String tenantId, AlarmStatus status);

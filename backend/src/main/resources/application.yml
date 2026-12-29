@@ -63,6 +63,7 @@ app:
   stream:
     heartbeat-interval-ms: ${SSE_HEARTBEAT_INTERVAL_MS:15000}
   alarm:
+    speeding-threshold-kph: ${SPEEDING_THRESHOLD_KPH:40.0}
     offline-threshold: ${OFFLINE_THRESHOLD:PT10M}
     offline-check-interval-ms: ${OFFLINE_CHECK_INTERVAL_MS:60000}
     offline-initial-delay-ms: ${OFFLINE_INITIAL_DELAY_MS:60000}

@@ -25,13 +25,19 @@ const timeText = computed(() =>
   }).format(now.value),
 )
 
-const navItems = [
-  { to: '/', label: '指挥中心', mark: '01' },
-  { to: '/fleet', label: '车辆资产', mark: '02' },
-  { to: '/tracks', label: '历史轨迹', mark: '03' },
-  { to: '/alarms', label: '告警中心', mark: '04' },
-  { to: '/protocol', label: '808 协议实验室', mark: '05' },
-]
+const navItems = computed(() => {
+  const items = [
+    { to: '/', label: '指挥中心', mark: '01' },
+    { to: '/fleet', label: '车辆资产', mark: '02' },
+    { to: '/tracks', label: '历史轨迹', mark: '03' },
+    { to: '/alarms', label: '告警中心', mark: '04' },
+    { to: '/protocol', label: '808 协议实验室', mark: '05' },
+  ]
+  if (auth.isAdmin) {
+    items.push({ to: '/settings', label: '阈值配置', mark: '06' })
+  }
+  return items
+})
 
 function logout() {
   auth.logout()
@@ -59,7 +65,7 @@ onUnmounted(() => window.clearInterval(timer))
 
       <div class="edition-chip">
         <span class="pulse-dot"></span>
-        <span>园区特种车辆版</span>
+        <span>企业车队安全监管</span>
       </div>
 
       <nav class="main-nav">
@@ -86,7 +92,7 @@ onUnmounted(() => window.clearInterval(timer))
         <div class="breadcrumb">
           <span class="breadcrumb-root">临港园区</span>
           <span class="slash">/</span>
-          <span>综合监管平台</span>
+          <span>车队安全监管平台</span>
         </div>
         <div class="topbar-right">
           <div class="clock-block">
@@ -97,7 +103,7 @@ onUnmounted(() => window.clearInterval(timer))
             <div class="avatar">{{ auth.displayName.slice(0, 1) }}</div>
             <div class="account-copy">
               <strong>{{ auth.displayName }}</strong>
-              <span>{{ auth.tenantId }}</span>
+              <span>{{ auth.roleLabel }} · {{ auth.tenantId }}</span>
             </div>
             <button class="text-button" @click="logout">退出</button>
           </div>

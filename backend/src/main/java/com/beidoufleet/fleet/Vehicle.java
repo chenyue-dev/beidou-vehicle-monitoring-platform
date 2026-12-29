@@ -125,6 +125,12 @@ public class Vehicle {
         this.riskLevel = riskLevel;
     }
 
+    public void raiseRisk(RiskLevel riskLevel) {
+        if (riskLevel.ordinal() > this.riskLevel.ordinal()) {
+            this.riskLevel = riskLevel;
+        }
+    }
+
     public void bindTerminal(String terminalId) {
         this.terminalId = terminalId;
     }

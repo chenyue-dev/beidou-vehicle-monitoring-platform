@@ -3,7 +3,6 @@ package com.beidoufleet.alarm;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.stream.FleetEventService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -19,22 +18,22 @@ public class ParkingRuleService {
 
     private final AlarmEventRepository alarms;
     private final FleetEventService events;
-    private final double speedThresholdKph;
-    private final Duration parkingTimeout;
+    private final AlarmRuleSettingsService ruleSettings;
 
     public ParkingRuleService(
             AlarmEventRepository alarms,
             FleetEventService events,
-            @Value("${app.alarm.parking-speed-threshold-kph:1.0}") double speedThresholdKph,
-            @Value("${app.alarm.parking-timeout:PT10M}") Duration parkingTimeout
+            AlarmRuleSettingsService ruleSettings
     ) {
         this.alarms = alarms;
         this.events = events;
-        this.speedThresholdKph = speedThresholdKph;
-        this.parkingTimeout = parkingTimeout;
+        this.ruleSettings = ruleSettings;
     }
 
     public boolean evaluate(Vehicle vehicle, Instant reportedAt) {
+        AlarmRuleSettings settings = ruleSettings.current(vehicle.getTenantId());
+        double speedThresholdKph = settings.getParkingSpeedThresholdKph();
+        Duration parkingTimeout = Duration.ofMinutes(settings.getParkingTimeoutMinutes());
         if (vehicle.getSpeedKph().doubleValue() > speedThresholdKph) {
             vehicle.clearParkedSince();
             return false;
@@ -55,7 +54,7 @@ public class ParkingRuleService {
         )) {
             return false;
         }
-        vehicle.markRisk(RiskLevel.WATCH);
+        vehicle.raiseRisk(RiskLevel.WATCH);
         AlarmEvent alarm = alarms.save(new AlarmEvent(
                 UUID.randomUUID().toString(),
                 vehicle.getTenantId(),

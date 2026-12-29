@@ -2,6 +2,9 @@ import { isDemoMode } from '../config'
 import { getDemoBackend } from '../demo/backend'
 import type {
   Alarm,
+  AlarmSettings,
+  AlarmSettingsUpdate,
+  AuditLog,
   DashboardSummary,
   DecodeResult,
   FleetStream,
@@ -84,13 +87,34 @@ export const api = {
     if (demo) return demo.listAlarms()
     return request<Alarm[]>('/api/alarms')
   },
-  acknowledgeAlarm(id: string) {
-    if (demo) return demo.acknowledgeAlarm(id)
-    return request<Alarm>(`/api/alarms/${id}/acknowledge`, { method: 'POST' })
+  acknowledgeAlarm(id: string, note?: string) {
+    if (demo) return demo.acknowledgeAlarm(id, note)
+    return request<Alarm>(`/api/alarms/${encodeURIComponent(id)}/acknowledge`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note ?? null }),
+    })
   },
-  resolveAlarm(id: string) {
-    if (demo) return demo.resolveAlarm(id)
-    return request<Alarm>(`/api/alarms/${id}/resolve`, { method: 'POST' })
+  resolveAlarm(id: string, note?: string) {
+    if (demo) return demo.resolveAlarm(id, note)
+    return request<Alarm>(`/api/alarms/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note ?? null }),
+    })
+  },
+  auditLogs() {
+    if (demo) return demo.auditLogs()
+    return request<AuditLog[]>('/api/audit-logs')
+  },
+  alarmSettings() {
+    if (demo) return demo.alarmSettings()
+    return request<AlarmSettings>('/api/alarm-settings')
+  },
+  updateAlarmSettings(settings: AlarmSettingsUpdate) {
+    if (demo) return demo.updateAlarmSettings(settings)
+    return request<AlarmSettings>('/api/alarm-settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    })
   },
   bindTerminal(vehicleId: string, terminalId: string) {
     if (demo) return demo.bindTerminal(vehicleId, terminalId)

@@ -66,7 +66,9 @@ public class FleetEventService {
                 alarm.getSummary(),
                 alarm.getOccurredAt(),
                 alarm.getAssignee(),
-                alarm.getHandledAt()
+                alarm.getHandledAt(),
+                alarm.getSource(),
+                alarm.getHandlingNote()
         ));
     }
 

@@ -52,6 +52,80 @@ describe('DemoBackend', () => {
     await expect(backend.resolveAlarm('missing-alarm')).rejects.toThrow('告警不存在')
   })
 
+  it('keeps handling notes, assignee and audit records in the browser demo', async () => {
+    const backend = new DemoBackend()
+
+    const resolved = await backend.resolveAlarm('alm-001', '已电话联系司机，现场整改完成')
+    const logs = await backend.auditLogs()
+
+    expect(resolved.status).toBe('RESOLVED')
+    expect(resolved.assignee).toBe('admin')
+    expect(resolved.handlingNote).toBe('已电话联系司机，现场整改完成')
+    expect(logs[0].action).toBe('ALARM_RESOLVE')
+    expect(logs[0].actor).toBe('admin')
+    expect(logs[0].detail).toContain('已电话联系司机，现场整改完成')
+  })
+
+  it('supports the safety officer role and restricts rule changes to administrators', async () => {
+    const backend = new DemoBackend()
+    const session = await backend.login('demo-park', 'safety', 'demo123')
+
+    expect(session.displayName).toBe('安全员')
+    expect(session.roles).toEqual(['SAFETY_OFFICER'])
+
+    const acknowledged = await backend.acknowledgeAlarm('alm-002', '已电话核实，车辆正在驶离')
+    expect(acknowledged.status).toBe('ACKNOWLEDGED')
+    expect(acknowledged.assignee).toBe('safety')
+    expect(acknowledged.handlingNote).toBe('已电话核实，车辆正在驶离')
+
+    const settings = await backend.alarmSettings()
+    await expect(
+      backend.updateAlarmSettings({
+        speedingThresholdKph: 20,
+        offlineThresholdMinutes: settings.offlineThresholdMinutes,
+        parkingSpeedThresholdKph: settings.parkingSpeedThresholdKph,
+        parkingTimeoutMinutes: settings.parkingTimeoutMinutes,
+        fatigueSpeedThresholdKph: settings.fatigueSpeedThresholdKph,
+        fatigueDrivingLimitMinutes: settings.fatigueDrivingLimitMinutes,
+        geofenceEnabled: settings.geofenceEnabled,
+        geofenceName: settings.geofenceName,
+        geofenceMinLatitude: settings.geofenceMinLatitude,
+        geofenceMaxLatitude: settings.geofenceMaxLatitude,
+        geofenceMinLongitude: settings.geofenceMinLongitude,
+        geofenceMaxLongitude: settings.geofenceMaxLongitude,
+      }),
+    ).rejects.toThrow('仅平台管理员')
+  })
+
+  it('evaluates browser-side rules against saved thresholds without random alarms', async () => {
+    const backend = new DemoBackend()
+    const settings = await backend.alarmSettings()
+
+    await backend.updateAlarmSettings({
+      speedingThresholdKph: 10,
+      offlineThresholdMinutes: settings.offlineThresholdMinutes,
+      parkingSpeedThresholdKph: settings.parkingSpeedThresholdKph,
+      parkingTimeoutMinutes: settings.parkingTimeoutMinutes,
+      fatigueSpeedThresholdKph: settings.fatigueSpeedThresholdKph,
+      fatigueDrivingLimitMinutes: settings.fatigueDrivingLimitMinutes,
+      geofenceEnabled: settings.geofenceEnabled,
+      geofenceName: settings.geofenceName,
+      geofenceMinLatitude: settings.geofenceMinLatitude,
+      geofenceMaxLatitude: settings.geofenceMaxLatitude,
+      geofenceMinLongitude: settings.geofenceMinLongitude,
+      geofenceMaxLongitude: settings.geofenceMaxLongitude,
+    })
+    await backend.tick()
+
+    const alarms = await backend.listAlarms()
+    const speeding = alarms.filter((alarm) => alarm.type === 'SPEEDING')
+    expect(speeding.some((alarm) => alarm.summary.includes('阈值 10 km/h'))).toBe(true)
+    expect(speeding.every((alarm) => alarm.source === 'PLATFORM_RULE')).toBe(true)
+    expect(alarms[0].level).toBe('CRITICAL')
+    const logs = await backend.auditLogs()
+    expect(logs[0].action).toBe('ALARM_SETTINGS_UPDATE')
+  })
+
   it('binds, replaces and unbinds terminals while rejecting duplicates', async () => {
     const backend = new DemoBackend()
 

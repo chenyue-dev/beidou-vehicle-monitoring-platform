@@ -60,16 +60,21 @@ public class DemoDataInitializer implements ApplicationRunner {
     }
 
     private void seedUser() {
-        if (users.findByTenantIdAndUsername(tenantId, "admin").isPresent()) {
+        seedUser("admin", "demo123", "平台管理员", "FLEET_ADMIN,DISPATCHER");
+        seedUser("safety", "demo123", "安全员", "SAFETY_OFFICER");
+    }
+
+    private void seedUser(String username, String password, String displayName, String roles) {
+        if (users.findByTenantIdAndUsername(tenantId, username).isPresent()) {
             return;
         }
         users.save(new UserAccount(
                 UUID.randomUUID().toString(),
                 tenantId,
-                "admin",
-                passwordEncoder.encode("demo123"),
-                "平台管理员",
-                "FLEET_ADMIN,DISPATCHER",
+                username,
+                passwordEncoder.encode(password),
+                displayName,
+                roles,
                 true,
                 Instant.now()
         ));

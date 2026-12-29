@@ -1,6 +1,7 @@
 package com.beidoufleet.track;
 
 import com.beidoufleet.alarm.AlarmEventRepository;
+import com.beidoufleet.alarm.AlarmRuleSettingsService;
 import com.beidoufleet.alarm.GeofenceService;
 import com.beidoufleet.alarm.FatigueRuleService;
 import com.beidoufleet.alarm.ParkingRuleService;
@@ -67,6 +68,9 @@ class TrackPointIntegrationTest {
     private FatigueRuleService fatigueRuleService;
 
     @Autowired
+    private AlarmRuleSettingsService ruleSettings;
+
+    @Autowired
     private DemoRouteRegistry routeRegistry;
 
     @Test
@@ -113,6 +117,7 @@ class TrackPointIntegrationTest {
                 geofenceService,
                 parkingRuleService,
                 fatigueRuleService,
+                ruleSettings,
                 routeRegistry,
                 "demo-park",
                 true

@@ -3,7 +3,6 @@ package com.beidoufleet.alarm;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.stream.FleetEventService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -18,35 +17,29 @@ public class GeofenceService {
 
     private final AlarmEventRepository alarms;
     private final FleetEventService events;
-    private final String zoneName;
-    private final double minLatitude;
-    private final double maxLatitude;
-    private final double minLongitude;
-    private final double maxLongitude;
+    private final AlarmRuleSettingsService ruleSettings;
 
     public GeofenceService(
             AlarmEventRepository alarms,
             FleetEventService events,
-            @Value("${app.geofence.name:高空作业禁行区}") String zoneName,
-            @Value("${app.geofence.min-latitude:30.895}") double minLatitude,
-            @Value("${app.geofence.max-latitude:30.900}") double maxLatitude,
-            @Value("${app.geofence.min-longitude:121.880}") double minLongitude,
-            @Value("${app.geofence.max-longitude:121.888}") double maxLongitude
+            AlarmRuleSettingsService ruleSettings
     ) {
         this.alarms = alarms;
         this.events = events;
-        this.zoneName = zoneName;
-        this.minLatitude = minLatitude;
-        this.maxLatitude = maxLatitude;
-        this.minLongitude = minLongitude;
-        this.maxLongitude = maxLongitude;
+        this.ruleSettings = ruleSettings;
     }
 
     public boolean contains(Vehicle vehicle) {
+        AlarmRuleSettings settings = ruleSettings.current(vehicle.getTenantId());
+        if (!settings.isGeofenceEnabled()) {
+            return false;
+        }
         double latitude = vehicle.getLatitude().doubleValue();
         double longitude = vehicle.getLongitude().doubleValue();
-        return latitude >= minLatitude && latitude <= maxLatitude
-                && longitude >= minLongitude && longitude <= maxLongitude;
+        return latitude >= settings.getGeofenceMinLatitude()
+                && latitude <= settings.getGeofenceMaxLatitude()
+                && longitude >= settings.getGeofenceMinLongitude()
+                && longitude <= settings.getGeofenceMaxLongitude();
     }
 
     /**
@@ -54,6 +47,7 @@ public class GeofenceService {
      * unresolved geofence alarm yet.
      */
     public boolean evaluate(Vehicle vehicle, Instant occurredAt) {
+        AlarmRuleSettings settings = ruleSettings.current(vehicle.getTenantId());
         if (!contains(vehicle)) {
             return false;
         }
@@ -65,7 +59,7 @@ public class GeofenceService {
         )) {
             return false;
         }
-        vehicle.markRisk(RiskLevel.HIGH);
+        vehicle.raiseRisk(RiskLevel.HIGH);
         AlarmEvent saved = alarms.save(new AlarmEvent(
                 UUID.randomUUID().toString(),
                 vehicle.getTenantId(),
@@ -73,7 +67,7 @@ public class GeofenceService {
                 AlarmType.GEOFENCE,
                 AlarmLevel.HIGH,
                 AlarmStatus.OPEN,
-                "车辆进入" + zoneName,
+                "车辆进入" + settings.getGeofenceName(),
                 occurredAt,
                 null,
                 null,

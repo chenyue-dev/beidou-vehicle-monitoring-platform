@@ -8,6 +8,8 @@ import com.beidoufleet.alarm.AlarmType;
 import com.beidoufleet.alarm.GeofenceService;
 import com.beidoufleet.alarm.FatigueRuleService;
 import com.beidoufleet.alarm.ParkingRuleService;
+import com.beidoufleet.alarm.AlarmRuleSettings;
+import com.beidoufleet.alarm.AlarmRuleSettingsService;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
@@ -25,7 +27,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class SimulationService {
@@ -37,6 +38,7 @@ public class SimulationService {
     private final GeofenceService geofenceService;
     private final ParkingRuleService parkingRuleService;
     private final FatigueRuleService fatigueRuleService;
+    private final AlarmRuleSettingsService ruleSettings;
     private final DemoRouteRegistry routeRegistry;
     private final String tenantId;
     private final boolean enabled;
@@ -50,6 +52,7 @@ public class SimulationService {
             GeofenceService geofenceService,
             ParkingRuleService parkingRuleService,
             FatigueRuleService fatigueRuleService,
+            AlarmRuleSettingsService ruleSettings,
             DemoRouteRegistry routeRegistry,
             @Value("${app.demo.tenant-id}") String tenantId,
             @Value("${app.demo.simulation-enabled}") boolean enabled
@@ -61,6 +64,7 @@ public class SimulationService {
         this.geofenceService = geofenceService;
         this.parkingRuleService = parkingRuleService;
         this.fatigueRuleService = fatigueRuleService;
+        this.ruleSettings = ruleSettings;
         this.routeRegistry = routeRegistry;
         this.tenantId = tenantId;
         this.enabled = enabled;
@@ -73,6 +77,7 @@ public class SimulationService {
             return;
         }
         Instant now = Instant.now();
+        AlarmRuleSettings settings = ruleSettings.current(tenantId);
         double elapsedSeconds = Duration.between(simulationStart, now).toMillis() / 1000d;
         List<Vehicle> fleet = vehicles.findAllByTenantIdAndStatus(tenantId, VehicleStatus.ONLINE);
         for (Vehicle vehicle : fleet) {
@@ -81,7 +86,6 @@ public class SimulationService {
                 continue;
             }
             DemoRouteRegistry.RoutePosition position = routeRegistry.positionFor(vehicle.getId(), elapsedSeconds);
-            ThreadLocalRandom random = ThreadLocalRandom.current();
             BigDecimal speed = BigDecimal.valueOf(assignment.speedKph()).setScale(2, RoundingMode.HALF_UP);
             Instant reportedAt = now;
             vehicle.moveTo(
@@ -101,21 +105,21 @@ public class SimulationService {
             fatigueRuleService.evaluate(saved, reportedAt);
             events.publishVehicle(tenantId, saved);
 
-            if (speed.doubleValue() > 45 && random.nextDouble() < 0.08
+            if (speed.doubleValue() > settings.getSpeedingThresholdKph()
                     && !alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(
                     tenantId,
                     vehicle.getId(),
                     AlarmType.SPEEDING,
                     AlarmStatus.RESOLVED
             )) {
-                createSpeedingAlarm(vehicle);
+                createSpeedingAlarm(vehicle, settings.getSpeedingThresholdKph());
             }
         }
     }
 
-    public void createSpeedingAlarm(Vehicle vehicle) {
+    public void createSpeedingAlarm(Vehicle vehicle, double thresholdKph) {
         Instant now = Instant.now();
-        vehicle.markRisk(RiskLevel.HIGH);
+        vehicle.raiseRisk(RiskLevel.HIGH);
         AlarmEvent saved = alarms.save(new AlarmEvent(
                 UUID.randomUUID().toString(),
                 tenantId,
@@ -123,7 +127,7 @@ public class SimulationService {
                 AlarmType.SPEEDING,
                 AlarmLevel.HIGH,
                 AlarmStatus.OPEN,
-                "车辆速度 " + vehicle.getSpeedKph() + " km/h，超过园区限速",
+                "车辆速度 " + vehicle.getSpeedKph() + " km/h，超过平台阈值 " + thresholdKph + " km/h",
                 now,
                 null,
                 null,

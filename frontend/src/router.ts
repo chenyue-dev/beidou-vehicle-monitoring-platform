@@ -20,6 +20,7 @@ const router = createRouter({
         { path: 'tracks', name: 'tracks', component: () => import('./views/TrackHistoryView.vue') },
         { path: 'alarms', name: 'alarms', component: () => import('./views/AlarmView.vue') },
         { path: 'protocol', name: 'protocol', component: () => import('./views/ProtocolView.vue') },
+        { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
       ],
     },
   ],

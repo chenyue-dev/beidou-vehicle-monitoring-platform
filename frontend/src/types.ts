@@ -3,6 +3,7 @@ export type ServiceEdition = 'PARK' | 'REGULATED'
 export type RiskLevel = 'NORMAL' | 'WATCH' | 'HIGH'
 export type AlarmLevel = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 export type AlarmStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
+export type AlarmSource = 'PLATFORM_RULE' | 'TERMINAL_REPORT'
 
 export interface Vehicle {
   id: string
@@ -33,7 +34,53 @@ export interface Alarm {
   occurredAt: string
   assignee: string | null
   handledAt: string | null
+  source: AlarmSource
+  handlingNote: string | null
 }
+
+export interface AuditLog {
+  id: string
+  actor: string
+  action: string
+  targetType: string
+  targetId: string
+  detail: string
+  createdAt: string
+}
+
+export interface AlarmSettings {
+  speedingThresholdKph: number
+  offlineThresholdMinutes: number
+  parkingSpeedThresholdKph: number
+  parkingTimeoutMinutes: number
+  fatigueSpeedThresholdKph: number
+  fatigueDrivingLimitMinutes: number
+  geofenceEnabled: boolean
+  geofenceName: string
+  geofenceMinLatitude: number
+  geofenceMaxLatitude: number
+  geofenceMinLongitude: number
+  geofenceMaxLongitude: number
+  updatedBy: string | null
+  updatedAt: string | null
+  version: number
+}
+
+export type AlarmSettingsUpdate = Pick<
+  AlarmSettings,
+  | 'speedingThresholdKph'
+  | 'offlineThresholdMinutes'
+  | 'parkingSpeedThresholdKph'
+  | 'parkingTimeoutMinutes'
+  | 'fatigueSpeedThresholdKph'
+  | 'fatigueDrivingLimitMinutes'
+  | 'geofenceEnabled'
+  | 'geofenceName'
+  | 'geofenceMinLatitude'
+  | 'geofenceMaxLatitude'
+  | 'geofenceMinLongitude'
+  | 'geofenceMaxLongitude'
+>
 
 export interface DashboardSummary {
   totalVehicles: number

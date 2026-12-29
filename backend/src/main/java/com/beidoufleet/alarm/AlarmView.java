@@ -13,6 +13,8 @@ public record AlarmView(
         String summary,
         Instant occurredAt,
         String assignee,
-        Instant handledAt
+        Instant handledAt,
+        AlarmSource source,
+        String handlingNote
 ) {
 }

@@ -19,6 +19,20 @@ export const useAuthStore = defineStore('auth', () => {
   const authenticated = computed(() => Boolean(session.value))
   const displayName = computed(() => session.value?.displayName ?? '')
   const tenantId = computed(() => session.value?.tenantId ?? '')
+  const roles = computed(() => session.value?.roles ?? [])
+  const isAdmin = computed(() => roles.value.includes('FLEET_ADMIN'))
+  const roleLabel = computed(() =>
+    roles.value
+      .map(
+        (role) =>
+          ({
+            FLEET_ADMIN: '平台管理员',
+            DISPATCHER: '调度员',
+            SAFETY_OFFICER: '安全员',
+          })[role] ?? role,
+      )
+      .join(' / '),
+  )
 
   async function login(username: string, password: string) {
     const response = await api.login('demo-park', username, password)
@@ -31,5 +45,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(sessionKey)
   }
 
-  return { session, authenticated, displayName, tenantId, login, logout }
+  return { session, authenticated, displayName, tenantId, roles, isAdmin, roleLabel, login, logout }
 })

@@ -4,14 +4,15 @@ import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.fleet.VehicleRepository;
 import com.beidoufleet.fleet.VehicleStatus;
 import com.beidoufleet.stream.FleetEventService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -20,18 +21,18 @@ public class OfflineDetectionService {
     private final VehicleRepository vehicles;
     private final AlarmEventRepository alarms;
     private final FleetEventService events;
-    private final Duration offlineThreshold;
+    private final AlarmRuleSettingsService ruleSettings;
 
     public OfflineDetectionService(
             VehicleRepository vehicles,
             AlarmEventRepository alarms,
             FleetEventService events,
-            @Value("${app.alarm.offline-threshold:PT10M}") Duration offlineThreshold
+            AlarmRuleSettingsService ruleSettings
     ) {
         this.vehicles = vehicles;
         this.alarms = alarms;
         this.events = events;
-        this.offlineThreshold = offlineThreshold;
+        this.ruleSettings = ruleSettings;
     }
 
     @Scheduled(
@@ -41,12 +42,20 @@ public class OfflineDetectionService {
     @Transactional
     public void scan() {
         Instant now = Instant.now();
-        Instant cutoff = now.minus(offlineThreshold);
-        List<Vehicle> staleVehicles = vehicles.findAllByStatusInAndLastSeenAtBefore(
-                List.of(VehicleStatus.ONLINE, VehicleStatus.IDLE),
-                cutoff
+        Map<String, AlarmRuleSettings> settingsByTenant = new HashMap<>();
+        List<Vehicle> activeVehicles = vehicles.findAllByStatusIn(
+                List.of(VehicleStatus.ONLINE, VehicleStatus.IDLE)
         );
-        for (Vehicle vehicle : staleVehicles) {
+        for (Vehicle vehicle : activeVehicles) {
+            AlarmRuleSettings settings = settingsByTenant.computeIfAbsent(
+                    vehicle.getTenantId(),
+                    ruleSettings::current
+            );
+            Duration offlineThreshold = Duration.ofMinutes(settings.getOfflineThresholdMinutes());
+            Instant cutoff = now.minus(offlineThreshold);
+            if (vehicle.getLastSeenAt() == null || !vehicle.getLastSeenAt().isBefore(cutoff)) {
+                continue;
+            }
             vehicle.markOffline();
             Vehicle saved = vehicles.save(vehicle);
             if (!alarms.existsByTenantIdAndVehicleIdAndAlarmTypeAndStatusNot(

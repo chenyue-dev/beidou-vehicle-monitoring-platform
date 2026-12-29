@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api/client'
 import { isDemoMode } from '../config'
 import { useFleetStore } from '../stores/fleet'
@@ -112,9 +112,23 @@ async function simulate() {
 
 async function resolveAlarm(id: string) {
   try {
-    await fleet.resolve(id)
-    ElMessage.success('告警已完成处置并写入审计日志')
+    const { value } = await ElMessageBox.prompt('请填写处置结果。', '完成处置', {
+      confirmButtonText: '完成处置',
+      cancelButtonText: '取消',
+      inputType: 'textarea',
+      inputPlaceholder: '例如：已联系司机纠正',
+      inputValidator: (text: string) => {
+        const length = (text ?? '').trim().length
+        return (length > 0 && length <= 500) || '请填写处理备注（1–500 字）'
+      },
+      distinguishCancelAndClose: true,
+    })
+    await fleet.resolve(id, value)
+    ElMessage.success(
+      isDemoMode ? '处置完成（仅保存在浏览器内存）' : '告警已完成处置并写入审计日志',
+    )
   } catch (exception) {
+    if (exception === 'cancel' || exception === 'close') return
     ElMessage.error(exception instanceof Error ? exception.message : '处置失败')
   }
 }

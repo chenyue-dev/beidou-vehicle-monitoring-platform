@@ -3,7 +3,6 @@ package com.beidoufleet.alarm;
 import com.beidoufleet.fleet.RiskLevel;
 import com.beidoufleet.fleet.Vehicle;
 import com.beidoufleet.stream.FleetEventService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -19,22 +18,22 @@ public class FatigueRuleService {
 
     private final AlarmEventRepository alarms;
     private final FleetEventService events;
-    private final double speedThresholdKph;
-    private final Duration drivingLimit;
+    private final AlarmRuleSettingsService ruleSettings;
 
     public FatigueRuleService(
             AlarmEventRepository alarms,
             FleetEventService events,
-            @Value("${app.alarm.fatigue-speed-threshold-kph:5.0}") double speedThresholdKph,
-            @Value("${app.alarm.fatigue-driving-limit:PT4H}") Duration drivingLimit
+            AlarmRuleSettingsService ruleSettings
     ) {
         this.alarms = alarms;
         this.events = events;
-        this.speedThresholdKph = speedThresholdKph;
-        this.drivingLimit = drivingLimit;
+        this.ruleSettings = ruleSettings;
     }
 
     public boolean evaluate(Vehicle vehicle, Instant reportedAt) {
+        AlarmRuleSettings settings = ruleSettings.current(vehicle.getTenantId());
+        double speedThresholdKph = settings.getFatigueSpeedThresholdKph();
+        Duration drivingLimit = Duration.ofMinutes(settings.getFatigueDrivingLimitMinutes());
         if (vehicle.getSpeedKph().doubleValue() <= speedThresholdKph) {
             vehicle.clearDrivingSince();
             return false;
@@ -55,7 +54,7 @@ public class FatigueRuleService {
         )) {
             return false;
         }
-        vehicle.markRisk(RiskLevel.HIGH);
+        vehicle.raiseRisk(RiskLevel.HIGH);
         AlarmEvent alarm = alarms.save(new AlarmEvent(
                 UUID.randomUUID().toString(),
                 vehicle.getTenantId(),

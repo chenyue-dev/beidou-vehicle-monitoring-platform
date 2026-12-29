@@ -961,9 +961,26 @@ a {
 .alarm-meta {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 5px;
   font: 8px Consolas, monospace;
   color: var(--faint);
+}
+
+.alarm-meta-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.alarm-level-tag {
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--level, var(--cyan)) 35%, transparent);
+  color: var(--level, var(--cyan));
+  font-size: 7px;
+  letter-spacing: 0.04em;
 }
 
 .alarm-type {
@@ -989,11 +1006,27 @@ a {
   line-height: 1.6;
 }
 
+.alarm-content p.alarm-note {
+  display: block;
+  padding: 4px 7px;
+  overflow: visible;
+  border-left: 2px solid rgba(57, 215, 193, 0.32);
+  background: rgba(57, 215, 193, 0.045);
+  color: #96b8b4;
+  -webkit-line-clamp: unset;
+}
+
 .alarm-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-top: 8px;
+}
+
+.alarm-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .status-tag {
@@ -1012,6 +1045,299 @@ a {
   text-align: center;
   color: var(--faint);
   font-size: 10px;
+}
+
+.alarm-filter-bar {
+  display: grid;
+  grid-template-columns: 135px 135px 175px minmax(210px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 15px 17px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: rgba(6, 20, 30, 0.3);
+}
+
+.alarm-filter-bar label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.alarm-filter-bar label > span {
+  color: #607d84;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.alarm-filter-bar select,
+.alarm-filter-bar input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  outline: none;
+  border: 1px solid rgba(104, 149, 160, 0.2);
+  background: #06141e;
+  color: #a9c7c4;
+  font-size: 10px;
+}
+
+.alarm-filter-bar select:focus,
+.alarm-filter-bar input:focus {
+  border-color: rgba(57, 215, 193, 0.48);
+}
+
+.alarm-filter-bar .text-button {
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--cyan);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.alarm-list-meta {
+  padding: 9px 17px;
+  border-bottom: 1px solid rgba(104, 149, 160, 0.1);
+  color: #55717a;
+  font-size: 9px;
+}
+
+.alarm-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.audit-panel {
+  margin-top: 14px;
+}
+
+.audit-list {
+  max-height: 380px;
+  overflow: auto;
+}
+
+.audit-row {
+  padding: 13px 17px;
+  border-bottom: 1px solid rgba(104, 149, 160, 0.1);
+}
+
+.audit-row:last-child {
+  border-bottom: 0;
+}
+
+.audit-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+  color: #5c7a82;
+  font: 8px Consolas, "Microsoft YaHei", monospace;
+}
+
+.audit-action {
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+}
+
+.audit-row p {
+  margin: 0;
+  color: #abc7c4;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.audit-row small {
+  display: block;
+  margin-top: 5px;
+  color: #4d6971;
+  font-size: 8px;
+}
+
+.settings-note {
+  margin-bottom: 14px;
+  padding: 10px 13px;
+  border: 1px solid rgba(243, 180, 92, 0.22);
+  background: rgba(243, 180, 92, 0.055);
+  color: #c9a572;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.settings-note.warning {
+  border-color: rgba(255, 108, 94, 0.22);
+  background: rgba(255, 108, 94, 0.055);
+  color: #dca097;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.settings-grid.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  padding: 16px 17px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.settings-field > span {
+  color: #87a4a9;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.settings-field input[type="number"],
+.settings-field input[type="text"] {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  outline: none;
+  border: 1px solid rgba(104, 149, 160, 0.22);
+  background: #06141e;
+  color: #b7d5d1;
+  font: 11px Consolas, "Microsoft YaHei", monospace;
+}
+
+.settings-field input:focus {
+  border-color: rgba(57, 215, 193, 0.5);
+}
+
+.settings-field input:disabled,
+.settings-toggle input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.settings-field small {
+  color: #4e6c74;
+  font-size: 8px;
+  line-height: 1.65;
+}
+
+.settings-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a5c3c0;
+  font-size: 10px;
+}
+
+.settings-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--cyan);
+}
+
+.settings-coordinate-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-rules-panel {
+  grid-column: 1 / -1;
+}
+
+.settings-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 22px;
+  padding: 16px 17px;
+}
+
+.settings-rules p {
+  margin: 0;
+  color: #79969a;
+  font-size: 9px;
+  line-height: 1.75;
+}
+
+.settings-rules b {
+  color: #b4d1ce;
+  font-weight: 500;
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  padding: 13px 2px 0;
+  color: #506d75;
+  font: 9px Consolas, "Microsoft YaHei", monospace;
+}
+
+@media (max-width: 1200px) {
+  .alarm-filter-bar {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .alarm-keyword {
+    grid-column: span 3;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-rules-panel {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .alarm-filter-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .alarm-keyword {
+    grid-column: auto;
+  }
+
+  .alarm-table-panel .alarm-feed {
+    grid-template-columns: 1fr;
+  }
+
+  .alarm-table-panel .alarm-item:nth-child(odd) {
+    border-right: 0;
+  }
+
+  .settings-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-coordinate-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .settings-rules {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-footer {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
 }
 
 .analytics-grid {
