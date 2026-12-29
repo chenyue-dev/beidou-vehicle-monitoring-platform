@@ -126,6 +126,36 @@ describe('DemoBackend', () => {
     expect(logs[0].action).toBe('ALARM_SETTINGS_UPDATE')
   })
 
+  it('simulates terminal and offline drills with explicit in-memory markers', async () => {
+    const backend = new DemoBackend()
+
+    const sos = await backend.simulateDrill('terminal_sos', 'veh-001')
+    expect(sos.type).toBe('EMERGENCY_SOS')
+    expect(sos.source).toBe('TERMINAL_REPORT')
+    expect(sos.level).toBe('CRITICAL')
+    expect(sos.summary).toContain('演练模拟')
+    expect((await backend.listAlarms())[0].id).toBe(sos.id)
+    await expect(backend.simulateDrill('terminal_sos', 'veh-001')).rejects.toThrow('未闭环')
+
+    const offline = await backend.simulateDrill('offline', 'veh-003')
+    expect(offline.type).toBe('DEVICE_OFFLINE')
+    expect(offline.source).toBe('PLATFORM_RULE')
+    expect(offline.summary).toContain('离线超过 10 分钟（演练模拟）')
+    const vehicles = await backend.listVehicles()
+    expect(vehicles.find((vehicle) => vehicle.id === 'veh-003')?.status).toBe('OFFLINE')
+    await expect(backend.simulateDrill('offline', 'veh-003')).rejects.toThrow('仅在线或待机')
+
+    const logs = await backend.auditLogs()
+    expect(logs.filter((log) => log.action === 'DEMO_ALARM_SIMULATED')).toHaveLength(2)
+  })
+
+  it('allows only administrators to run the alarm drill', async () => {
+    const backend = new DemoBackend()
+    await backend.login('demo-park', 'safety', 'demo123')
+
+    await expect(backend.simulateDrill('terminal_sos', 'veh-001')).rejects.toThrow('仅平台管理员')
+  })
+
   it('binds, replaces and unbinds terminals while rejecting duplicates', async () => {
     const backend = new DemoBackend()
 

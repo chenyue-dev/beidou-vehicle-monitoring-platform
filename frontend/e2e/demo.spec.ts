@@ -63,4 +63,36 @@ test.describe('GitHub Pages static demo', () => {
 
     expect(apiRequests).toEqual([])
   })
+
+  test('alarm drill simulates terminal SOS and offline without an API', async ({ page }) => {
+    const apiRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/')) {
+        apiRequests.push(request.url())
+      }
+    })
+
+    await page.goto('login')
+    await page.locator("input[autocomplete='username']").fill('admin')
+    await page.locator("input[autocomplete='current-password']").fill('demo123')
+    await page.locator('button.login-submit').click()
+    await expect(page).toHaveURL(/\/beidou-vehicle-monitoring-platform\/$/)
+
+    await page.goto('alarms')
+    await expect(page.getByText('报警演练控制台')).toBeVisible()
+
+    await page.getByRole('button', { name: '紧急报警 SOS' }).click()
+    await expect(page.locator('.alarm-table-panel')).toContainText(
+      '终端主动上报：紧急报警（演练模拟）',
+    )
+    await expect(page.locator('.audit-panel')).toContainText('演练模拟终端报警：紧急报警')
+
+    await page.getByRole('button', { name: '模拟设备离线' }).click()
+    await expect(page.locator('.alarm-table-panel')).toContainText(
+      '车载终端离线超过 10 分钟（演练模拟）',
+    )
+    await expect(page.locator('.audit-panel')).toContainText('演练模拟设备离线')
+
+    expect(apiRequests).toEqual([])
+  })
 })

@@ -4,6 +4,12 @@ export type RiskLevel = 'NORMAL' | 'WATCH' | 'HIGH'
 export type AlarmLevel = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 export type AlarmStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
 export type AlarmSource = 'PLATFORM_RULE' | 'TERMINAL_REPORT'
+export type DemoDrillKind =
+  | 'terminal_sos'
+  | 'terminal_speeding'
+  | 'terminal_danger'
+  | 'terminal_device_fault'
+  | 'offline'
 
 export interface Vehicle {
   id: string

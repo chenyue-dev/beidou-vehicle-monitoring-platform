@@ -7,6 +7,7 @@ import type {
   AuditLog,
   DashboardSummary,
   DecodeResult,
+  DemoDrillKind,
   FleetStream,
   Session,
   TrackResponse,
@@ -115,6 +116,10 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(settings),
     })
+  },
+  simulateDrill(kind: DemoDrillKind, vehicleId: string) {
+    if (demo) return demo.simulateDrill(kind, vehicleId)
+    return Promise.reject(new Error('报警演练仅支持在线浏览器演示模式'))
   },
   bindTerminal(vehicleId: string, terminalId: string) {
     if (demo) return demo.bindTerminal(vehicleId, terminalId)

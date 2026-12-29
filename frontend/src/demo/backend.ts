@@ -6,6 +6,7 @@ import type {
   AlarmStatus,
   AuditLog,
   DashboardSummary,
+  DemoDrillKind,
   FleetStream,
   Session,
   TrackPoint,
@@ -47,6 +48,16 @@ const DEFAULT_ALARM_SETTINGS: AlarmSettingsUpdate = {
   geofenceMaxLatitude: 30.9,
   geofenceMinLongitude: 121.88,
   geofenceMaxLongitude: 121.888,
+}
+
+const DRILL_TERMINAL_ALARMS: Record<
+  Exclude<DemoDrillKind, 'offline'>,
+  { bit: string; type: string; level: AlarmLevel }
+> = {
+  terminal_sos: { bit: '紧急报警', type: 'EMERGENCY_SOS', level: 'CRITICAL' },
+  terminal_speeding: { bit: '超速报警', type: 'SPEEDING', level: 'HIGH' },
+  terminal_danger: { bit: '危险预警', type: 'DANGER_WARNING', level: 'HIGH' },
+  terminal_device_fault: { bit: 'GNSS 模块故障', type: 'DEVICE_FAULT', level: 'MEDIUM' },
 }
 
 function round(value: number, digits: number): number {
@@ -216,6 +227,22 @@ export class DemoBackend {
       now,
     )
     return clone(this.settings)
+  }
+
+  async simulateDrill(kind: DemoDrillKind, vehicleId: string): Promise<Alarm> {
+    if (!this.activeRoles.includes('FLEET_ADMIN')) {
+      throw new Error('仅平台管理员可执行报警演练')
+    }
+    const vehicle = this.fleet.find((item) => item.id === vehicleId)
+    if (!vehicle) {
+      throw new Error('车辆不存在')
+    }
+    const nowMs = Date.now()
+    const now = new Date(nowMs).toISOString()
+    if (kind === 'offline') {
+      return this.simulateOfflineDrill(vehicle, nowMs, now)
+    }
+    return this.simulateTerminalDrill(vehicle, DRILL_TERMINAL_ALARMS[kind], now)
   }
 
   async acknowledgeAlarm(id: string, note?: string): Promise<Alarm> {
@@ -636,6 +663,103 @@ export class DemoBackend {
       throw new Error('告警不存在')
     }
     return alarm
+  }
+
+  private simulateTerminalDrill(
+    vehicle: Vehicle,
+    spec: { bit: string; type: string; level: AlarmLevel },
+    occurredAt: string,
+  ): Alarm {
+    if (
+      this.alarmList.some(
+        (alarm) =>
+          alarm.vehicleId === vehicle.id &&
+          alarm.type === spec.type &&
+          alarm.status !== 'RESOLVED',
+      )
+    ) {
+      throw new Error(`该车辆已有未闭环的“${spec.bit}”报警，请先处置或更换车辆`)
+    }
+    this.raiseRisk(vehicle, spec.level === 'MEDIUM' || spec.level === 'LOW' ? 'WATCH' : 'HIGH')
+    const alarm: Alarm = {
+      id: crypto.randomUUID(),
+      vehicleId: vehicle.id,
+      vehiclePlate: vehicle.plateNo,
+      vehicleName: vehicle.vehicleName,
+      type: spec.type,
+      level: spec.level,
+      status: 'OPEN',
+      summary: `终端主动上报：${spec.bit}（演练模拟）`,
+      occurredAt,
+      assignee: null,
+      handledAt: null,
+      source: 'TERMINAL_REPORT',
+      handlingNote: null,
+    }
+    this.alarmList.unshift(alarm)
+    this.recordAudit(
+      'DEMO_ALARM_SIMULATED',
+      'ALARM',
+      alarm.id,
+      `演练模拟终端报警：${spec.bit}（${vehicle.plateNo}）`,
+      occurredAt,
+    )
+    this.streams.forEach((stream) => {
+      stream.emit('alarm-created', clone(alarm))
+      stream.emit('vehicle-position', clone(vehicle))
+    })
+    return clone(alarm)
+  }
+
+  private simulateOfflineDrill(vehicle: Vehicle, nowMs: number, occurredAt: string): Alarm {
+    if (vehicle.status !== 'ONLINE' && vehicle.status !== 'IDLE') {
+      throw new Error('仅在线或待机车辆可模拟设备离线')
+    }
+    if (
+      this.alarmList.some(
+        (alarm) =>
+          alarm.vehicleId === vehicle.id &&
+          alarm.type === 'DEVICE_OFFLINE' &&
+          alarm.status !== 'RESOLVED',
+      )
+    ) {
+      throw new Error('该车辆已有未闭环的设备离线报警，请先处置或更换车辆')
+    }
+    const offlineMinutes = this.settings.offlineThresholdMinutes
+    vehicle.status = 'OFFLINE'
+    vehicle.online = false
+    vehicle.speedKph = 0
+    vehicle.lastSeenAt = new Date(nowMs - (offlineMinutes + 1) * 60_000).toISOString()
+    this.parkedSince.delete(vehicle.id)
+    this.drivingSince.delete(vehicle.id)
+    const alarm: Alarm = {
+      id: crypto.randomUUID(),
+      vehicleId: vehicle.id,
+      vehiclePlate: vehicle.plateNo,
+      vehicleName: vehicle.vehicleName,
+      type: 'DEVICE_OFFLINE',
+      level: 'MEDIUM',
+      status: 'OPEN',
+      summary: `车载终端离线超过 ${offlineMinutes} 分钟（演练模拟）`,
+      occurredAt,
+      assignee: null,
+      handledAt: null,
+      source: 'PLATFORM_RULE',
+      handlingNote: null,
+    }
+    this.alarmList.unshift(alarm)
+    this.recordAudit(
+      'DEMO_ALARM_SIMULATED',
+      'ALARM',
+      alarm.id,
+      `演练模拟设备离线：${vehicle.plateNo}（模拟离线超过 ${offlineMinutes} 分钟）`,
+      occurredAt,
+    )
+    this.streams.forEach((stream) => {
+      stream.emit('alarm-created', clone(alarm))
+      stream.emit('vehicle-position', clone(vehicle))
+    })
+    return clone(alarm)
   }
 
   private applyHandlingNote(alarm: Alarm, note?: string): void {

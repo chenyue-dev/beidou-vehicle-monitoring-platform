@@ -4,12 +4,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api/client'
 import { isDemoMode } from '../config'
 import AlarmFeed from '../components/AlarmFeed.vue'
+import { useAuthStore } from '../stores/auth'
 import { useFleetStore } from '../stores/fleet'
-import type { AlarmLevel, AlarmStatus, AuditLog } from '../types'
+import type { AlarmLevel, AlarmStatus, AuditLog, DemoDrillKind } from '../types'
 
 const PAGE_SIZE = 12
 
 const fleet = useFleetStore()
+const auth = useAuthStore()
 const statusFilter = ref<'ALL' | AlarmStatus>('ALL')
 const levelFilter = ref<'ALL' | AlarmLevel>('ALL')
 const typeFilter = ref('ALL')
@@ -17,6 +19,8 @@ const keyword = ref('')
 const visibleCount = ref(PAGE_SIZE)
 const auditLogs = ref<AuditLog[]>([])
 const auditLoading = ref(false)
+const drillVehicleId = ref('')
+const drillLoading = ref<DemoDrillKind | ''>('')
 
 const statusOptions = [
   { value: 'ALL', label: '全部状态' },
@@ -47,6 +51,7 @@ const auditActionLabels: Record<string, string> = {
   ALARM_ACKNOWLEDGE: '确认报警',
   ALARM_RESOLVE: '完成处置',
   ALARM_SETTINGS_UPDATE: '修改报警规则',
+  DEMO_ALARM_SIMULATED: '报警演练',
   TERMINAL_BIND: '绑定终端',
   TERMINAL_UNBIND: '解绑终端',
 }
@@ -76,6 +81,17 @@ const filteredAlarms = computed(() => {
   })
 })
 const visibleAlarms = computed(() => filteredAlarms.value.slice(0, visibleCount.value))
+const drillVehicles = computed(() =>
+  fleet.vehicles.filter((vehicle) => vehicle.status === 'ONLINE' || vehicle.status === 'IDLE'),
+)
+const showDrill = computed(() => isDemoMode && auth.isAdmin)
+const drillLabels: Record<DemoDrillKind, string> = {
+  terminal_sos: '紧急报警 SOS',
+  terminal_speeding: '终端超速报警',
+  terminal_danger: '危险预警',
+  terminal_device_fault: '设备故障',
+  offline: '设备离线',
+}
 const hasActiveFilters = computed(
   () =>
     statusFilter.value !== 'ALL' ||
@@ -87,6 +103,15 @@ const hasActiveFilters = computed(
 watch([statusFilter, levelFilter, typeFilter, keyword], () => {
   visibleCount.value = PAGE_SIZE
 })
+watch(
+  drillVehicles,
+  (vehicles) => {
+    if (!vehicles.some((vehicle) => vehicle.id === drillVehicleId.value)) {
+      drillVehicleId.value = vehicles[0]?.id ?? ''
+    }
+  },
+  { immediate: true },
+)
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
@@ -114,6 +139,21 @@ async function loadAudit() {
 async function refreshAll() {
   await fleet.refresh()
   await loadAudit()
+}
+
+async function runDrill(kind: DemoDrillKind) {
+  if (!drillVehicleId.value || drillLoading.value) return
+  drillLoading.value = kind
+  try {
+    await api.simulateDrill(kind, drillVehicleId.value)
+    await fleet.refresh()
+    await loadAudit()
+    ElMessage.success(`已模拟${drillLabels[kind]}，告警已进入处置队列`)
+  } catch (error) {
+    ElMessage.error(errorText(error, '演练失败'))
+  } finally {
+    drillLoading.value = ''
+  }
 }
 
 async function acknowledge(id: string) {
@@ -218,6 +258,73 @@ onMounted(async () => {
       <div class="summary-strip critical"><span>待处置</span><strong>{{ openCount }}</strong><small>OPEN</small></div>
       <div class="summary-strip warning"><span>处理中</span><strong>{{ handlingCount }}</strong><small>IN PROGRESS</small></div>
       <div class="summary-strip success"><span>已闭环</span><strong>{{ resolvedCount }}</strong><small>RESOLVED</small></div>
+    </section>
+
+    <section v-if="showDrill" class="panel drill-panel">
+      <div class="panel-heading">
+        <div><span class="panel-index">DRILL</span><strong>报警演练控制台</strong></div>
+        <span class="panel-meta">DEMO ONLY · SIMULATED DATA</span>
+      </div>
+      <div class="drill-body">
+        <p class="drill-hint">
+          用于公开演示终端报警位和设备离线流程：这里只在浏览器内模拟，不会连接真实终端，也不代表后端在生产环境自动判定。数据刷新后恢复。
+        </p>
+        <div class="drill-controls">
+          <label>
+            <span>演练车辆（在线 / 待机）</span>
+            <select v-model="drillVehicleId" :disabled="Boolean(drillLoading)">
+              <option v-for="vehicle in drillVehicles" :key="vehicle.id" :value="vehicle.id">
+                {{ vehicle.plateNo }} · {{ vehicle.vehicleName }}
+              </option>
+            </select>
+          </label>
+          <div class="drill-buttons">
+            <button
+              class="drill-button danger"
+              type="button"
+              :disabled="Boolean(drillLoading) || !drillVehicleId"
+              @click="runDrill('terminal_sos')"
+            >
+              {{ drillLoading === 'terminal_sos' ? '模拟中…' : '紧急报警 SOS' }}
+            </button>
+            <button
+              class="drill-button"
+              type="button"
+              :disabled="Boolean(drillLoading) || !drillVehicleId"
+              @click="runDrill('terminal_speeding')"
+            >
+              {{ drillLoading === 'terminal_speeding' ? '模拟中…' : '终端超速' }}
+            </button>
+            <button
+              class="drill-button"
+              type="button"
+              :disabled="Boolean(drillLoading) || !drillVehicleId"
+              @click="runDrill('terminal_danger')"
+            >
+              {{ drillLoading === 'terminal_danger' ? '模拟中…' : '危险预警' }}
+            </button>
+            <button
+              class="drill-button"
+              type="button"
+              :disabled="Boolean(drillLoading) || !drillVehicleId"
+              @click="runDrill('terminal_device_fault')"
+            >
+              {{ drillLoading === 'terminal_device_fault' ? '模拟中…' : '设备故障' }}
+            </button>
+            <button
+              class="drill-button warning"
+              type="button"
+              :disabled="Boolean(drillLoading) || !drillVehicleId"
+              @click="runDrill('offline')"
+            >
+              {{ drillLoading === 'offline' ? '模拟中…' : '模拟设备离线' }}
+            </button>
+          </div>
+        </div>
+        <p class="drill-footnote">
+          前四个按钮生成 TERMINAL_REPORT 终端来源工单；“模拟设备离线”生成平台规则工单，并把所选车辆标记为离线。
+        </p>
+      </div>
     </section>
 
     <section class="panel alarm-table-panel">
